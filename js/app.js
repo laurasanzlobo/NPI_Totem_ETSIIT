@@ -1019,7 +1019,7 @@ function renderProfessors() {
                     data-email="${selected.email}">
               <div class="prof-detail-action-head">
                 <span class="prof-detail-label">EMAIL</span>
-                <span class="prof-detail-action-pill">${ICON_QR} ${en ? "Send email" : "Enviar QR"}</span>
+                <span class="prof-detail-action-pill">${ICON_QR} ${en ? "Send email" : "Enviar correo"}</span>
               </div>
               <strong class="prof-detail-email">${selected.email}</strong>
             </button>
