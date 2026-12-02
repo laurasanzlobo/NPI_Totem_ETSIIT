@@ -2758,13 +2758,100 @@ body {
 .detail-drawer-inline {
   flex: 1;
   min-height: 0;
-  padding: 4cqw 4.2cqw;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16);
+  display: flex;
+  flex-direction: column;
+  transform-origin: top center;
+  animation: profDetailExpand 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.detail-drawer-inline.dept-blue { --pd-grad: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%); --pd-tint: #eff6ff; --pd-col: #1e40af; }
+.detail-drawer-inline.dept-purple { --pd-grad: linear-gradient(135deg, #4c1d95 0%, #7c3aed 100%); --pd-tint: #f5f3ff; --pd-col: #6d28d9; }
+.detail-drawer-inline.dept-amber { --pd-grad: linear-gradient(135deg, #92400e 0%, #d97706 100%); --pd-tint: #fffbeb; --pd-col: #b45309; }
+.detail-drawer-inline.dept-teal { --pd-grad: linear-gradient(135deg, #115e59 0%, #0d9488 100%); --pd-tint: #f0fdfa; --pd-col: #0f766e; }
+.detail-drawer-inline.dept-red { --pd-grad: linear-gradient(135deg, #881326 0%, #be123c 100%); --pd-tint: #fff1f2; --pd-col: #9f1239; }
+
+.prof-banner-head {
+  display: flex;
+  align-items: center;
+  gap: 3cqw;
+  padding: 3.4cqw 3.8cqw;
+  background: var(--pd-grad, linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%));
+  color: #ffffff;
+}
+
+.prof-banner-head .detail-avatar {
+  width: 14.5cqw;
+  height: 14.5cqw;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+}
+
+.prof-banner-dept {
+  display: inline-block;
+  padding: 0.5cqw 2cqw;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 2.2cqw;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  margin-bottom: 0.7cqw;
+}
+
+.prof-banner-head .detail-title-col strong {
+  display: block;
+  font-size: 4.1cqw;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #ffffff;
+}
+
+.prof-banner-head .detail-close-btn {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.prof-banner-body {
+  flex: 1;
+  padding: 3.2cqw 3.8cqw 3.4cqw;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 2.4cqw;
+}
+
+.prof-detail-tutoring {
+  background: var(--pd-tint, #f8fafc);
+  border-color: transparent;
+}
+
+.prof-detail-tutoring .prof-detail-label {
+  color: var(--pd-col, #475569);
+}
+
+.prof-qr-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 2cqw;
-  transform-origin: top center;
-  animation: profDetailExpand 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+  padding: 2.8cqw;
+  border-radius: 14px;
+  border: 0;
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 3.2cqw;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
 }
 
 .detail-drawer-inline.is-closing {
@@ -2807,20 +2894,79 @@ body {
 }
 
 .prof-detail-grid {
+  flex: 1;
   display: grid;
-  grid-template-columns: 0.85fr 1.35fr;
-  gap: 2cqw;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr auto;
+  gap: 2.4cqw;
 }
 
 .prof-detail-box {
   display: flex;
   flex-direction: column;
-  gap: 0.6cqw;
-  padding: 2.2cqw 2.6cqw;
-  border-radius: 14px;
+  justify-content: center;
+  gap: 1.1cqw;
+  padding: 2.8cqw 3cqw;
+  border-radius: 16px;
   background: #f8fafc;
   border: 1.5px solid #e2e8f0;
   min-width: 0;
+  text-align: left;
+  font-family: inherit;
+}
+
+.prof-detail-action {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  justify-content: space-between;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.prof-detail-action.is-office {
+  background: linear-gradient(180deg, #eff6ff 0%, #f8fafc 100%);
+  border-color: #bfdbfe;
+}
+
+.prof-detail-action.is-email {
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  border-color: #cbd5e1;
+}
+
+.prof-detail-action.gesture-hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.1);
+  border-color: #2563eb;
+}
+
+.prof-detail-action-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+
+.prof-detail-action-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.6cqw 1.5cqw;
+  border-radius: 999px;
+  font-size: 2cqw;
+  font-weight: 800;
+  background: #2563eb;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.prof-detail-action.is-email .prof-detail-action-pill {
+  background: #0f172a;
+}
+
+.prof-detail-action-pill svg {
+  width: 2.4cqw;
+  height: 2.4cqw;
 }
 
 .prof-detail-box-wide {
@@ -2974,6 +3120,11 @@ body {
   overflow: visible;
   width: 8cqw;
   height: 8cqw;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
   border-radius: 50%;
   border: 0;
   background: #fee2e2;
@@ -3592,6 +3743,64 @@ body {
   background: var(--sh-tint);
   color: var(--sh-col);
   flex-shrink: 0;
+}
+
+.section-hero-guide-btn {
+  margin-left: auto;
+  position: relative;
+  overflow: visible;
+  width: 10.5cqw;
+  height: 10.5cqw;
+  border-radius: 14px;
+  border: none;
+  background: #2563eb;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.section-hero-guide-btn::after {
+  display: none !important;
+}
+
+.section-hero-guide-btn > svg:not(.guide-dwell-ring) {
+  width: 5.2cqw;
+  height: 5.2cqw;
+}
+
+.guide-dwell-ring {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  pointer-events: none;
+  z-index: 5;
+  overflow: visible;
+}
+
+.guide-dwell-ring rect {
+  fill: none;
+  stroke: #facc15;
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-dasharray: 330.23;
+  stroke-dashoffset: calc(330.23 * (1 - var(--dwell, 0)));
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.section-hero-guide-btn.gesture-hover {
+  transform: scale(1.06);
+  background: #1d4ed8;
+  outline: none;
+}
+
+.section-hero-guide-btn.gesture-hover .guide-dwell-ring rect {
+  opacity: 1;
 }
 
 .section-hero-icon svg {
@@ -5426,3 +5635,423 @@ body {
   color: #475569;
 }
 
+
+
+/* ==========================================================================
+   PANTALLA DE GUIADO INTERIOR (MAPA ETSIIT + DIJKSTRA + QR MÓVIL)
+   ========================================================================== */
+.indoor-nav-stage {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 10px;
+  padding: 2px 6px 6px;
+  overflow: hidden;
+}
+
+.indoor-nav-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.indoor-nav-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.indoor-nav-dest {
+  font-size: 1.28rem;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 0;
+}
+
+.indoor-nav-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.indoor-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  border: 1px solid #BFDBFE;
+}
+
+.indoor-stat-pill.is-time {
+  background: #ECFDF5;
+  color: #047857;
+  border-color: #A7F3D0;
+}
+
+.indoor-nav-origin {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748B;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.indoor-origin-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10B981;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* Selector de plantas */
+.indoor-floor-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.indoor-floor-btn {
+  position: relative;
+  border: 2px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #475569;
+  font-weight: 800;
+  font-size: 0.95rem;
+  padding: 11px 24px;
+  border-radius: 999px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.indoor-floor-btn.is-route-floor {
+  border-color: #93C5FD;
+  color: #1D4ED8;
+  background: #F0F9FF;
+}
+
+.indoor-floor-btn.is-active {
+  background: #2563EB;
+  border-color: #2563EB;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+}
+
+.indoor-floor-btn .floor-badge-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2563EB;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+.indoor-floor-btn.is-active .floor-badge-dot {
+  background: #FDE047;
+}
+
+/* Contenedor del plano arquitectónico */
+.indoor-map-card {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  background: #FFFFFF;
+  border-radius: 22px;
+  border: 1.5px solid #E2E8F0;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+}
+
+.indoor-map-svg {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+.indoor-dest-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: indoorPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes indoorPulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.92); }
+  50% { opacity: 0.85; transform: scale(1.16); }
+}
+
+.indoor-map-legend {
+  position: absolute;
+  bottom: 8px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(6px);
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #E2E8F0;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #334155;
+  z-index: 3;
+}
+
+.indoor-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.indoor-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* Overlay desplegable de pasos al pulsar "Ver pasos" */
+.indoor-steps-overlay {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 10;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(10px);
+  border: 1.5px solid #CBD5E1;
+  border-radius: 18px;
+  padding: 12px 14px;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: stepsSlideUp 0.24s ease-out;
+}
+
+@keyframes stepsSlideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.indoor-steps-overlay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.indoor-steps-close {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: #F1F5F9;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  overflow: visible;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.indoor-steps-close::after {
+  display: none !important;
+}
+
+.indoor-steps-close.gesture-hover {
+  outline: none;
+  background: #E2E8F0;
+}
+
+.indoor-steps-close.gesture-hover .close-dwell-ring circle {
+  opacity: 1;
+}
+
+.indoor-steps-title {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #475569;
+}
+
+.indoor-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.indoor-step-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #1E293B;
+  line-height: 1.3;
+}
+
+.indoor-step-num {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #2563EB;
+  color: #FFFFFF;
+  font-size: 0.66rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.indoor-step-item.is-end .indoor-step-num {
+  background: #7C3AED;
+}
+
+.indoor-step-item.is-start .indoor-step-num {
+  background: #10B981;
+}
+
+/* Fila compacta inferior: Ver pasos + Ruta al móvil QR */
+.indoor-bottom-actions {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: 8px;
+}
+
+.indoor-steps-toggle-btn {
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid #CBD5E1;
+  border-radius: 14px;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 10px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+
+.indoor-steps-toggle-btn.is-open {
+  background: #EFF6FF;
+  border-color: #2563EB;
+  color: #1D4ED8;
+}
+
+.indoor-qr-cta {
+  width: 100%;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+  color: #FFFFFF;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+  position: relative;
+  overflow: hidden;
+}
+
+.indoor-qr-cta-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+
+.indoor-qr-cta-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.indoor-qr-cta-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  display: block;
+}
+
+.indoor-qr-cta-sub {
+  font-size: 0.64rem;
+  font-weight: 500;
+  color: #CBD5E1;
+  display: block;
+}
+
+.indoor-qr-cta-badge {
+  background: #FACC15;
+  color: #0F172A;
+  font-size: 0.68rem;
+  font-weight: 900;
+  padding: 4px 10px;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+/* Botón inline "Cómo llegar" reutilizable en Comedor, Biblioteca, Profesores y Actividades */
+.prof-drawer-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.prof-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  border-radius: 12px;
+  background: #2563EB;
+  color: #FFFFFF;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 10px 12px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
+}

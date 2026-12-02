@@ -12,8 +12,15 @@ import {
 import { EtsiitViewer3D } from "./viewer3d.js";
 import { LeapController } from "./leapController.js";
 import { renderQrModal, closeQrModal, isQrModalOpen } from "./qrHelper.js";
+import {
+  indoorGraph,
+  formatearPlanta,
+  etiquetaCortaPlanta,
+  generarPasosRuta,
+  renderIndoorMapSvg,
+} from "./indoorNav.js";
 
-const TAB_ORDER = ["home", "dining", "other-dining", "libraries", "other-libraries", "activities", "services", "professors"];
+const TAB_ORDER = ["home", "dining", "other-dining", "libraries", "other-libraries", "activities", "services", "professors", "indoor-nav"];
 const PROFS_PER_PAGE = 6;
 const IDLE_TIMEOUT_MS = 90_000;
 const DWELL_DURATION_MS = 900;
@@ -80,6 +87,7 @@ const NEWS_ITEMS = [
 ];
 
 const ICON_QR = `<svg class="qr-mini-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2"/></svg>`;
+const ICON_ROUTE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>`;
 
 const HOME_ICONS = {
   professors: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>`,
@@ -122,6 +130,13 @@ const state = {
   diningDayIndex: 0,
   libOthersOpen: false,
   servicesMode: "clubs",
+  indoorNav: {
+    route: null,
+    title: "",
+    selectedFloor: "PB",
+    returnTab: "home",
+    showSteps: false,
+  },
 };
 
 let coverViewer3D = null;
@@ -163,6 +178,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderOtherLibraries();
   renderActivities();
   renderServices();
+  renderIndoorNav();
   renderGuide();
   startNewsCarousel();
   startConstellationLinesLoop();
@@ -394,6 +410,8 @@ function bindGlobalEvents() {
       case "go-back":
         if (isQrModalOpen()) {
           closeQrModal();
+        } else if (state.activeTab === "indoor-nav") {
+          switchTab(state.indoorNav.returnTab || "home");
         } else if (state.activeTab === "professors" && state.selectedProfessorId) {
           closeProfessorDetailAnimated();
         } else if (state.activeTab === "professors") {
@@ -463,6 +481,72 @@ function bindGlobalEvents() {
           payload: `etsiit://professor?id=${encodeURIComponent(btn.dataset.id)}&office=${encodeURIComponent(btn.dataset.office)}`,
         });
         break;
+      case "prof-email-qr": {
+        const lang = getLang();
+        const en = lang === "en";
+        renderQrModal({
+          title: btn.dataset.name,
+          qrSize: 135,
+          extraHtml: `
+            <div class="event-pass-cards">
+              <div class="event-pass-box event-pass-box-wide">
+                <span class="event-pass-label">EMAIL</span>
+                <strong style="word-break: break-all;">${btn.dataset.email}</strong>
+              </div>
+            </div>
+            <div class="event-pass-qr-hint" style="margin-top: 2.4cqw;">
+              <strong>${en ? "Send an email from your phone" : "Enviar correo desde tu móvil"}</strong>
+              <small>${en ? "Scan the QR to compose an email" : "Escanea el QR para abrir tu app de correo"}</small>
+            </div>
+          `,
+          payload: `mailto:${btn.dataset.email}`,
+        });
+        break;
+      }
+      case "open-indoor-guide":
+        openIndoorGuide(btn.dataset.query, btn.dataset.title || btn.dataset.query, state.activeTab);
+        break;
+      case "select-indoor-floor":
+        state.indoorNav.selectedFloor = btn.dataset.floor;
+        renderIndoorNav();
+        break;
+      case "toggle-indoor-steps":
+        state.indoorNav.showSteps = !state.indoorNav.showSteps;
+        renderIndoorNav();
+        break;
+      case "open-route-qr": {
+        const nav = state.indoorNav;
+        if (!nav.route) break;
+        const lang = getLang();
+        const en = lang === "en";
+        const destFloor = formatearPlanta(nav.route.destino.planta, lang);
+        renderQrModal({
+          title: en ? `Route to ${nav.title}` : `Ruta a ${nav.title}`,
+          qrSize: 135,
+          extraHtml: `
+            <div class="event-pass-cards">
+              <div class="event-pass-box event-pass-box-wide">
+                <span class="event-pass-label">${en ? "ORIGIN" : "ORIGEN"}</span>
+                <strong>${en ? "Information Totem" : "Este Tótem"}</strong>
+              </div>
+              <div class="event-pass-box">
+                <span class="event-pass-label">${en ? "DESTINATION" : "DESTINO"}</span>
+                <strong>${destFloor}</strong>
+              </div>
+              <div class="event-pass-box">
+                <span class="event-pass-label">${en ? "WALK" : "DISTANCIA"}</span>
+                <strong>${nav.route.distanciaMetros} m · ~${nav.route.minutos} min</strong>
+              </div>
+            </div>
+            <div class="event-pass-qr-hint" style="margin-top: 2.4cqw;">
+              <strong>${en ? "Take the route on your phone" : "Llévate la ruta en tu móvil"}</strong>
+              <small>${en ? "Scan the QR to open step-by-step guidance" : "Escanea el QR para seguir el guiado paso a paso"}</small>
+            </div>
+          `,
+          payload: `etsiit://route?from=Totem_ETSIIT&to=${encodeURIComponent(nav.route.destino.nombre)}`,
+        });
+        break;
+      }
       case "dining-prev":
         state.diningDayIndex = (state.diningDayIndex - 1 + WEEKLY_MENUS.length) % WEEKLY_MENUS.length;
         renderDining();
@@ -602,6 +686,7 @@ function rerenderAll() {
   renderOtherLibraries();
   renderActivities();
   renderServices();
+  renderIndoorNav();
   renderGuide();
 }
 
@@ -902,11 +987,11 @@ function renderProfessors() {
     const deptCls = getDeptColorClass(selDept);
     const en = getLang() === "en";
     return `
-      <div class="detail-drawer detail-drawer-inline">
-        <div class="detail-header-row">
+      <div class="detail-drawer detail-drawer-inline ${deptCls}">
+        <div class="prof-banner-head">
           ${selAvatar ? `<img class="detail-avatar" src="${selAvatar}" alt="${selected.nombre}" />` : ""}
           <div class="detail-title-col">
-            <span class="dept-pill ${deptCls}" style="margin-bottom:0.8cqw;display:inline-block">${selDept}</span>
+            <span class="prof-banner-dept">${selDept}</span>
             <strong>${selected.nombre}</strong>
           </div>
           <button class="detail-close-btn gesture-target" data-action="close-prof-detail" aria-label="Cerrar">
@@ -915,29 +1000,35 @@ function renderProfessors() {
           </button>
         </div>
 
-        <div class="prof-detail-grid">
-          <div class="prof-detail-box">
-            <span class="prof-detail-label">${en ? "OFFICE" : "DESPACHO"}</span>
-            <strong>${(selected.despacho || "ETSIIT").replaceAll("_", " ")}</strong>
-          </div>
-          <div class="prof-detail-box">
-            <span class="prof-detail-label">EMAIL</span>
-            <strong class="prof-detail-email">${selected.email}</strong>
-          </div>
-          <div class="prof-detail-box prof-detail-box-wide">
-            <span class="prof-detail-label">${en ? "TUTORING HOURS" : "TUTORÍAS"}</span>
-            <strong>${selected.tutorias}</strong>
-          </div>
-        </div>
+        <div class="prof-banner-body">
+          <div class="prof-detail-grid">
+            <button class="prof-detail-box prof-detail-action is-office gesture-target"
+                    data-action="open-indoor-guide"
+                    data-query="${selected.despacho || ""}"
+                    data-title="${selected.nombre} (${(selected.despacho || "ETSIIT").replaceAll("_", " ")})">
+              <div class="prof-detail-action-head">
+                <span class="prof-detail-label">${en ? "OFFICE" : "DESPACHO"}</span>
+                <span class="prof-detail-action-pill">${ICON_ROUTE} ${en ? "Directions" : "Cómo llegar"}</span>
+              </div>
+              <strong>${(selected.despacho || "ETSIIT").replaceAll("_", " ")}</strong>
+            </button>
 
-        <div class="detail-actions">
-          <button class="action-btn action-btn-full gesture-target"
-                  data-action="prof-qr"
-                  data-id="${selected.id}"
-                  data-name="${selected.nombre}"
-                  data-office="${selected.despacho}">
-            ${ICON_QR} ${t("prof.takeQr")}
-          </button>
+            <button class="prof-detail-box prof-detail-action is-email gesture-target"
+                    data-action="prof-email-qr"
+                    data-name="${selected.nombre}"
+                    data-email="${selected.email}">
+              <div class="prof-detail-action-head">
+                <span class="prof-detail-label">EMAIL</span>
+                <span class="prof-detail-action-pill">${ICON_QR} ${en ? "Send email" : "Enviar QR"}</span>
+              </div>
+              <strong class="prof-detail-email">${selected.email}</strong>
+            </button>
+
+            <div class="prof-detail-box prof-detail-box-wide prof-detail-tutoring">
+              <span class="prof-detail-label">${en ? "TUTORING HOURS" : "TUTORÍAS"}</span>
+              <strong>${selected.tutorias}</strong>
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -1030,6 +1121,15 @@ function renderDining() {
         <h2>${en ? "Aynadamar Dining Hall" : "Comedor Aynadamar"}</h2>
         <span>13:00 – 15:30 · <strong>4,00 €</strong></span>
       </div>
+      <button class="section-hero-guide-btn gesture-target"
+              data-action="open-indoor-guide"
+              data-query="Comedor_PSS"
+              data-title="${en ? "Aynadamar Dining Hall" : "Comedor Aynadamar"}"
+              aria-label="${en ? "Directions" : "Cómo llegar"}"
+              title="${en ? "Directions" : "Cómo llegar"}">
+        <svg class="guide-dwell-ring" viewBox="0 0 100 100" aria-hidden="true"><rect x="4" y="4" width="92" height="92" rx="22" ry="22" /></svg>
+        ${ICON_ROUTE}
+      </button>
     </div>
 
     <div class="dining-days-strip">
@@ -1160,6 +1260,15 @@ function renderLibraries() {
         <h2>${en ? "ETSIIT Library" : "Biblioteca ETSIIT"}</h2>
         <span>${en ? "Main Building · Floor 1" : "Edificio Principal · Planta 1"}</span>
       </div>
+      <button class="section-hero-guide-btn gesture-target"
+              data-action="open-indoor-guide"
+              data-query="Biblioteca"
+              data-title="${en ? "ETSIIT Library" : "Biblioteca ETSIIT"}"
+              aria-label="${en ? "Directions" : "Cómo llegar"}"
+              title="${en ? "Directions" : "Cómo llegar"}">
+        <svg class="guide-dwell-ring" viewBox="0 0 100 100" aria-hidden="true"><rect x="4" y="4" width="92" height="92" rx="22" ry="22" /></svg>
+        ${ICON_ROUTE}
+      </button>
     </div>
 
     <div class="lib-wave-hero">
@@ -1420,11 +1529,11 @@ function renderServices() {
 
   const items = [
     { id: "professors", title: en ? "Faculty" : "Profesores", accent: "accent-teal", icon: HOME_ICONS.professors, target: "professors" },
-    { id: "secretaria", title: en ? "Secretary" : "Secretaría", accent: "accent-purple", icon: SERVICE_SVGS.secretaria },
-    { id: "conserjeria", title: en ? "Reception" : "Conserjería", accent: "accent-amber", icon: SERVICE_SVGS.conserjeria },
-    { id: "cafeteria", title: en ? "Cafeteria" : "Cafetería", accent: "accent-red", icon: HOME_ICONS.dining },
-    { id: "erasmus", title: en ? "Intl.<br>Relations" : "Relaciones<br>Inter.", accent: "accent-blue", icon: SERVICE_SVGS.erasmus },
-    { id: "practicas", title: en ? "Internships" : "Prácticas", accent: "accent-green", icon: SERVICE_SVGS.practicas },
+    { id: "secretaria", title: en ? "Secretary" : "Secretaría", accent: "accent-purple", icon: SERVICE_SVGS.secretaria, guideQuery: "Secretaria_PB", guideTitle: en ? "Secretary Office" : "Secretaría ETSIIT" },
+    { id: "conserjeria", title: en ? "Reception" : "Conserjería", accent: "accent-amber", icon: SERVICE_SVGS.conserjeria, guideQuery: "Conserjeria_Desp", guideTitle: en ? "Reception" : "Conserjería" },
+    { id: "cafeteria", title: en ? "Cafeteria" : "Cafetería", accent: "accent-red", icon: HOME_ICONS.dining, guideQuery: "Cafeteria_PSS", guideTitle: en ? "Cafeteria" : "Cafetería ETSIIT" },
+    { id: "erasmus", title: en ? "Intl.<br>Relations" : "Relaciones<br>Inter.", accent: "accent-blue", icon: SERVICE_SVGS.erasmus, guideQuery: "Secretaria_PB", guideTitle: en ? "International Relations" : "Relaciones Internacionales" },
+    { id: "practicas", title: en ? "Internships" : "Prácticas", accent: "accent-green", icon: SERVICE_SVGS.practicas, guideQuery: "Director_PB", guideTitle: en ? "Internships Office" : "Oficina de Prácticas" },
   ];
 
   container.innerHTML = `
@@ -1454,13 +1563,134 @@ function renderServices() {
                         <svg class="orbit-dwell-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" /></svg>
                         ${inner}
                       </button>`
-                    : `<div class="orbit-bubble ${s.accent}">${inner}</div>`
+                    : `<button class="orbit-bubble ${s.accent} gesture-target" data-action="open-indoor-guide" data-query="${s.guideQuery}" data-title="${s.guideTitle}">
+                        <svg class="orbit-dwell-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" /></svg>
+                        ${inner}
+                      </button>`
                 }
               </div>
             </div>
           `;
         })
         .join("")}
+    </div>
+  `;
+}
+
+/* ============================================================================
+   7. GUIADO INTERIOR (DIJKSTRA DESDE TÓTEM JUNTO AL AULA 0.5 + QR MÓVIL)
+   ============================================================================ */
+async function openIndoorGuide(query, title, returnTab = "home") {
+  await indoorGraph.ensureLoaded();
+  const destNode = indoorGraph.buscarNodoPorDestino(query) || indoorGraph.findNodeByName("Vestibulo");
+  const route = indoorGraph.calcularRuta(destNode);
+  if (!route) return;
+
+  state.indoorNav = {
+    route,
+    title: title || destNode.nombre.replaceAll("_", " "),
+    selectedFloor: route.plantas[0] || "PB",
+    returnTab: returnTab === "indoor-nav" ? state.indoorNav.returnTab : returnTab,
+    showSteps: false,
+  };
+  renderIndoorNav();
+  switchTab("indoor-nav");
+}
+
+function renderIndoorNav() {
+  const container = document.getElementById("indoor-nav-stage");
+  if (!container || !state.indoorNav.route) return;
+
+  const lang = getLang();
+  const en = lang === "en";
+  const { route, title, selectedFloor, showSteps } = state.indoorNav;
+  const routeFloors = route.plantas && route.plantas.length ? route.plantas : ["PB"];
+  const steps = generarPasosRuta(route, title, lang);
+  const mapSvg = renderIndoorMapSvg(route, selectedFloor, lang);
+
+  container.innerHTML = `
+    <div class="indoor-nav-header">
+      <div class="indoor-nav-title-row">
+        <h2 class="indoor-nav-dest">${title}</h2>
+        <div class="indoor-nav-stats">
+          <span class="indoor-stat-pill">${route.distanciaMetros} m</span>
+          <span class="indoor-stat-pill is-time">~${route.minutos} min</span>
+        </div>
+      </div>
+      <div class="indoor-nav-origin">
+        <span class="indoor-origin-dot" aria-hidden="true"></span>
+        <span>${en ? "From this Totem" : "Desde este Tótem"}</span>
+      </div>
+    </div>
+
+    <div class="indoor-floor-tabs">
+      ${routeFloors
+        .map((f) => {
+          const isActive = selectedFloor === f;
+          return `
+            <button class="indoor-floor-btn gesture-target is-route-floor ${isActive ? "is-active" : ""}"
+                    data-action="select-indoor-floor"
+                    data-floor="${f}">
+              ${formatearPlanta(f, lang)}
+            </button>
+          `;
+        })
+        .join("")}
+    </div>
+
+    <div class="indoor-map-card">
+      ${mapSvg}
+      <div class="indoor-map-legend">
+        <span class="indoor-legend-item"><span class="indoor-legend-dot" style="background:#10B981"></span>${en ? "Totem" : "Tótem"}</span>
+        <span class="indoor-legend-item"><span class="indoor-legend-dot" style="background:#2563EB"></span>${en ? "Route" : "Ruta"}</span>
+        <span class="indoor-legend-item"><span class="indoor-legend-dot" style="background:#7C3AED"></span>${en ? "Goal" : "Destino"}</span>
+      </div>
+
+      ${
+        showSteps
+          ? `
+        <div class="indoor-steps-overlay">
+          <div class="indoor-steps-overlay-head">
+            <span class="indoor-steps-title">${en ? "Step-by-step directions" : "Indicaciones paso a paso"}</span>
+            <button class="indoor-steps-close gesture-target" data-action="toggle-indoor-steps" aria-label="${en ? "Close steps" : "Cerrar pasos"}">
+              <svg class="close-dwell-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" /></svg>
+              ✕
+            </button>
+          </div>
+          <div class="indoor-steps-list">
+            ${steps
+              .map(
+                (s, idx) => `
+              <div class="indoor-step-item is-${s.icon}">
+                <span class="indoor-step-num">${idx + 1}</span>
+                <span>${s.text}</span>
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+        </div>
+      `
+          : ""
+      }
+    </div>
+
+    <div class="indoor-bottom-actions">
+      <button class="indoor-steps-toggle-btn gesture-target ${showSteps ? "is-open" : ""}" data-action="toggle-indoor-steps">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        <span>${showSteps ? (en ? "Hide steps" : "Ocultar pasos") : en ? "See steps" : "Ver pasos"}</span>
+      </button>
+
+      <button class="indoor-qr-cta gesture-target" data-action="open-route-qr">
+        <div class="indoor-qr-cta-left">
+          <span class="indoor-qr-cta-icon" aria-hidden="true">${ICON_QR}</span>
+          <div>
+            <span class="indoor-qr-cta-title">${en ? "Route to phone" : "Ruta al móvil"}</span>
+            <span class="indoor-qr-cta-sub">${en ? "Scan QR" : "Escanear QR"}</span>
+          </div>
+        </div>
+        <span class="indoor-qr-cta-badge">QR</span>
+      </button>
     </div>
   `;
 }
