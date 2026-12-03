@@ -530,7 +530,7 @@ function bindGlobalEvents() {
                 <strong>${en ? "Information Totem" : "Este Tótem"}</strong>
               </div>
               <div class="event-pass-box">
-                <span class="event-pass-label">${en ? "DESTINATION" : "DESTINO"}</span>
+                <span class="event-pass-label">${en ? "LOCATION" : "UBICACIÓN"}</span>
                 <strong>${destFloor}</strong>
               </div>
               <div class="event-pass-box">
@@ -1684,10 +1684,7 @@ function renderIndoorNav() {
       <button class="indoor-qr-cta gesture-target" data-action="open-route-qr">
         <div class="indoor-qr-cta-left">
           <span class="indoor-qr-cta-icon" aria-hidden="true">${ICON_QR}</span>
-          <div>
-            <span class="indoor-qr-cta-title">${en ? "Route to phone" : "Ruta al móvil"}</span>
-            <span class="indoor-qr-cta-sub">${en ? "Scan QR" : "Escanear QR"}</span>
-          </div>
+          <span class="indoor-qr-cta-title">${en ? "Route to phone" : "Ruta al móvil"}</span>
         </div>
         <span class="indoor-qr-cta-badge">QR</span>
       </button>

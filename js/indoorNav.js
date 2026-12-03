@@ -332,13 +332,12 @@ export function generarPasosRuta(ruta, tituloDestino, lang = 'es') {
     }
   }
 
-  const endFloor = formatearPlanta(ruta.destino.planta, lang);
   steps.push({
     icon: 'end',
     floor: normalizarPlanta(ruta.destino.planta),
     text: isEn
-      ? `Follow the blue path to ${tituloDestino} (${endFloor}).`
-      : `Sigue el recorrido azul hasta llegar a ${tituloDestino} (${endFloor}).`
+      ? `Follow the blue path to ${tituloDestino}.`
+      : `Sigue el recorrido azul hasta llegar a ${tituloDestino}.`
   });
 
   return steps;

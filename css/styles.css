@@ -1772,8 +1772,8 @@ body {
 }
 
 .modal-card {
-  width: 100%;
-  max-width: 360px;
+  width: 90%;
+  max-width: 450px;
   background: var(--surface);
   border-radius: var(--radius-lg);
   padding: 26px;
@@ -2736,18 +2736,20 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 2.6cqw;
-  flex-shrink: 0;
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 .prof-page-block.has-selection .prof-card {
-  padding: 1.4cqw 2cqw;
+  padding: 1.8cqw 2cqw;
   gap: 0;
-  border-radius: 16px;
+  border-radius: 18px;
+  height: 100%;
 }
 
 .prof-page-block.has-selection .prof-avatar-ring {
-  width: 11.5cqw;
-  height: 11.5cqw;
+  width: 15.5cqw;
+  height: 15.5cqw;
 }
 
 .prof-page-block.has-selection .prof-short-name,
@@ -2755,9 +2757,8 @@ body {
   display: none;
 }
 
-.detail-drawer-inline {
-  flex: 1;
-  min-height: 0;
+.detail-drawer.detail-drawer-inline {
+  flex: 0 0 auto;
   padding: 0;
   border: 0;
   border-radius: 22px;
@@ -2888,25 +2889,25 @@ body {
 
 .detail-drawer-inline .detail-title-col strong {
   display: block;
-  font-size: 4.3cqw;
-  line-height: 1.18;
-  color: #0f172a;
+  font-size: 4.2cqw;
+  font-weight: 800;
+  line-height: 1.16;
+  color: #ffffff;
 }
 
 .prof-detail-grid {
-  flex: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr auto;
-  gap: 2.4cqw;
+  grid-template-rows: auto auto;
+  gap: 2.2cqw;
 }
 
 .prof-detail-box {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 1.1cqw;
-  padding: 2.8cqw 3cqw;
+  gap: 1.4cqw;
+  padding: 3cqw 3.2cqw;
   border-radius: 16px;
   background: #f8fafc;
   border: 1.5px solid #e2e8f0;
@@ -2919,7 +2920,8 @@ body {
   position: relative;
   overflow: hidden;
   cursor: pointer;
-  justify-content: space-between;
+  justify-content: center;
+  gap: 2.2cqw;
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -2965,8 +2967,10 @@ body {
 }
 
 .prof-detail-action-pill svg {
-  width: 2.4cqw;
-  height: 2.4cqw;
+  width: 2.5cqw;
+  height: 2.5cqw;
+  stroke: #ffffff;
+  opacity: 1;
 }
 
 .prof-detail-box-wide {
@@ -4364,13 +4368,17 @@ body {
   order: 1;
   margin: 0;
   padding: 5cqw 5cqw 4.5cqw;
-  background: linear-gradient(135deg, #1e293b 0%, #1e3a8a 100%);
+  background: linear-gradient(135deg, #881326 0%, #a6192e 100%);
   color: #ffffff;
   font-size: 5cqw;
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.02em;
   text-align: center;
+}
+
+.modal-card.is-activity-modal .event-pass-box strong {
+  white-space: nowrap;
 }
 
 .modal-card.is-activity-modal #qr-modal-desc {
@@ -5907,7 +5915,7 @@ body {
 
 .indoor-step-item {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
   font-size: 0.78rem;
   font-weight: 600;
@@ -5916,18 +5924,18 @@ body {
 }
 
 .indoor-step-num {
-  width: 19px;
-  height: 19px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: #2563EB;
   color: #FFFFFF;
-  font-size: 0.66rem;
+  font-size: 0.68rem;
   font-weight: 800;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  margin-top: 1px;
 }
 
 .indoor-step-item.is-end .indoor-step-num {
@@ -6006,7 +6014,7 @@ body {
 }
 
 .indoor-qr-cta-title {
-  font-size: 0.82rem;
+  font-size: 0.94rem;
   font-weight: 800;
   color: #FFFFFF;
   display: block;
