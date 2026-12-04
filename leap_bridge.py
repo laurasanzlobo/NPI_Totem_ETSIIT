@@ -21,6 +21,10 @@ WS_HOST = "127.0.0.1"
 WS_PORT = 6437
 WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
+E_LEAP_EVENT_CONNECTION = 1
+E_LEAP_EVENT_CONNECTION_LOST = 2
+E_LEAP_EVENT_DEVICE = 3
+E_LEAP_EVENT_DEVICE_LOST = 0x104
 E_LEAP_EVENT_TRACKING = 0x100
 E_LEAP_RS_SUCCESS = 0x00000000
 E_LEAP_RS_TIMEOUT = 0xE2010004
@@ -99,7 +103,11 @@ class LeapHand(ctypes.Structure):
 
 class LeapFrameHeader(ctypes.Structure):
     _pack_ = 1
-    _fields_ = [("frame_id", ctypes.c_int64), ("timestamp", ctypes.c_int64)]
+    _fields_ = [
+        ("reserved", ctypes.c_void_p),
+        ("frame_id", ctypes.c_int64),
+        ("timestamp", ctypes.c_int64),
+    ]
 
 
 class LeapTrackingEvent(ctypes.Structure):
@@ -123,42 +131,51 @@ class LeapConnectionMessage(ctypes.Structure):
     ]
 
 
+def _non_zero_vec(primary: LeapVector, fallback: LeapVector):
+    if primary.x == 0.0 and primary.y == 0.0 and primary.z == 0.0:
+        return fallback.to_list()
+    return primary.to_list()
+
+
 def tracking_event_to_v6_json(ev: LeapTrackingEvent) -> str:
     hands_out = []
     pointables_out = []
 
-    for i in range(ev.nHands):
-        h = ev.pHands[i]
-        hand_id = int(h.id)
-        hands_out.append(
-            {
-                "id": hand_id,
-                "type": "left" if h.type == 0 else "right",
-                "confidence": round(float(h.confidence), 3),
-                "palmPosition": h.palm.position.to_list(),
-                "stabilizedPalmPosition": h.palm.stabilized_position.to_list(),
-                "palmVelocity": h.palm.velocity.to_list(),
-                "palmNormal": h.palm.normal.to_list(),
-                "palmWidth": round(float(h.palm.width), 2),
-                "pinchStrength": round(float(h.pinch_strength), 3),
-                "grabStrength": round(float(h.grab_strength), 3),
-                "sphereRadius": round(max(25.0, 75.0 - float(h.grab_strength) * 45.0), 1),
-            }
-        )
-
-        for digit_type in range(5):
-            d = h.digits[digit_type]
-            tip = d.bones[3].next_joint.to_list()
-            pointables_out.append(
+    if ev.nHands > 0 and ev.pHands:
+        for i in range(ev.nHands):
+            h = ev.pHands[i]
+            hand_id = int(h.id)
+            palm_pos = h.palm.position.to_list()
+            stab_pos = _non_zero_vec(h.palm.stabilized_position, h.palm.position)
+            hands_out.append(
                 {
-                    "id": hand_id * 10 + digit_type,
-                    "handId": hand_id,
-                    "type": digit_type,
-                    "extended": bool(d.is_extended),
-                    "tipPosition": tip,
-                    "stabilizedTipPosition": tip,
+                    "id": hand_id,
+                    "type": "left" if h.type == 0 else "right",
+                    "confidence": round(float(h.confidence), 3),
+                    "palmPosition": palm_pos,
+                    "stabilizedPalmPosition": stab_pos,
+                    "palmVelocity": h.palm.velocity.to_list(),
+                    "palmNormal": h.palm.normal.to_list(),
+                    "palmWidth": round(float(h.palm.width), 2),
+                    "pinchStrength": round(float(h.pinch_strength), 3),
+                    "grabStrength": round(float(h.grab_strength), 3),
+                    "sphereRadius": round(max(25.0, 75.0 - float(h.grab_strength) * 45.0), 1),
                 }
             )
+
+            for digit_type in range(5):
+                d = h.digits[digit_type]
+                tip = d.bones[3].next_joint.to_list()
+                pointables_out.append(
+                    {
+                        "id": hand_id * 10 + digit_type,
+                        "handId": hand_id,
+                        "type": digit_type,
+                        "extended": bool(d.is_extended),
+                        "tipPosition": tip,
+                        "stabilizedTipPosition": tip,
+                    }
+                )
 
     payload = {
         "id": int(ev.info.frame_id),
@@ -197,8 +214,10 @@ async def broadcast_json(text: str):
     dead = []
     for writer in list(clients):
         try:
+            if writer.is_closing():
+                dead.append(writer)
+                continue
             writer.write(frame)
-            await writer.drain()
         except Exception:
             dead.append(writer)
     for w in dead:
@@ -232,6 +251,7 @@ async def handle_ws_client(reader: asyncio.StreamReader, writer: asyncio.StreamW
         writer.write(resp.encode("ascii"))
         await writer.drain()
         clients.add(writer)
+        print(f"[LeapBridge] Navegador conectado ({len(clients)} cliente/s)", flush=True)
 
         # Enviar saludo inicial estilo v6.json
         await broadcast_json('{"serviceVersion":"5.17.1-bridge","version":6}')
@@ -258,6 +278,7 @@ async def handle_ws_client(reader: asyncio.StreamReader, writer: asyncio.StreamW
         pass
     finally:
         clients.discard(writer)
+        print(f"[LeapBridge] Navegador desconectado ({len(clients)} cliente/s)", flush=True)
         try:
             writer.close()
         except Exception:
@@ -295,9 +316,13 @@ def leap_poll_loop(loop: asyncio.AbstractEventLoop):
         lib.LeapDestroyConnection(conn)
         return
 
-    print("[LeapBridge] Conectado a libLeapC.so.5. Esperando frames del sensor...")
+    print("[LeapBridge] Conectado a libLeapC.so.5. Esperando frames del sensor...", flush=True)
     msg = LeapConnectionMessage()
     last_sent = 0.0
+    last_debug = 0.0
+    hand_logged = False
+    tracking_logged = False
+    prev_hands = 0
 
     try:
         while not stop_event.is_set():
@@ -307,14 +332,55 @@ def leap_poll_loop(loop: asyncio.AbstractEventLoop):
             if res != E_LEAP_RS_SUCCESS:
                 time.sleep(0.1)
                 continue
-            if msg.type == E_LEAP_EVENT_TRACKING and msg.pointer:
+            if msg.type == E_LEAP_EVENT_CONNECTION:
+                print("[LeapBridge] Servicio Ultraleap (leapd) conectado.", flush=True)
+            elif msg.type == E_LEAP_EVENT_CONNECTION_LOST:
+                print("[LeapBridge] Conexión con leapd perdida.", flush=True)
+            elif msg.type == E_LEAP_EVENT_DEVICE:
+                print("[LeapBridge] Dispositivo Leap Motion detectado por leapd.", flush=True)
+            elif msg.type == E_LEAP_EVENT_DEVICE_LOST:
+                print("[LeapBridge] Dispositivo Leap Motion desconectado.", flush=True)
+            elif msg.type == E_LEAP_EVENT_TRACKING and msg.pointer:
                 now = time.monotonic()
                 if now - last_sent < 1.0 / 60.0:
                     continue
                 last_sent = now
-                ev = ctypes.cast(msg.pointer, ctypes.POINTER(LeapTrackingEvent)).contents
-                json_text = tracking_event_to_v6_json(ev)
-                asyncio.run_coroutine_threadsafe(broadcast_json(json_text), loop)
+                try:
+                    ev = ctypes.cast(msg.pointer, ctypes.POINTER(LeapTrackingEvent)).contents
+                    if not tracking_logged:
+                        tracking_logged = True
+                        print(f"[LeapBridge] Recibiendo frames del sensor ({ev.framerate:.0f} fps).", flush=True)
+                    if ev.nHands > 0 and not hand_logged:
+                        hand_logged = True
+                        print("[LeapBridge] ¡Mano detectada! Enviando frames al navegador.", flush=True)
+                    if ev.nHands == 0 and prev_hands > 0:
+                        print("[LeapBridge] ⚠️ Mano fuera del sensor.", flush=True)
+                    elif ev.nHands > 0 and prev_hands == 0 and hand_logged:
+                        print("[LeapBridge] ✅ Mano de nuevo dentro del sensor.", flush=True)
+                    prev_hands = ev.nHands
+                    if ev.nHands > 0 and ev.pHands and (now - last_debug >= 0.4):
+                        last_debug = now
+                        if ev.nHands >= 2:
+                            h0 = ev.pHands[0]
+                            h1 = ev.pHands[1]
+                            p0 = h0.palm.position
+                            p1 = h1.palm.position
+                            dist = ((p0.x - p1.x) ** 2 + (p0.y - p1.y) ** 2 + (p0.z - p1.z) ** 2) ** 0.5
+                            print(
+                                f"[LeapBridge] 2 MANOS | dist={dist:.0f}mm | p0=({p0.x:.0f},{p0.y:.0f}) p1=({p1.x:.0f},{p1.y:.0f}) | grab0={h0.grab_strength:.2f} grab1={h1.grab_strength:.2f}",
+                                flush=True,
+                            )
+                        else:
+                            h0 = ev.pHands[0]
+                            ext = sum(1 for k in range(5) if h0.digits[k].is_extended)
+                            print(
+                                f"[LeapBridge] 1 MANO | ext={ext} | grab={h0.grab_strength:.2f} pinch={h0.pinch_strength:.2f}",
+                                flush=True,
+                            )
+                    json_text = tracking_event_to_v6_json(ev)
+                    loop.call_soon_threadsafe(lambda txt=json_text: asyncio.create_task(broadcast_json(txt)))
+                except Exception as exc:
+                    print(f"[LeapBridge] Error procesando frame: {exc}", flush=True)
     finally:
         lib.LeapCloseConnection(conn)
         lib.LeapDestroyConnection(conn)

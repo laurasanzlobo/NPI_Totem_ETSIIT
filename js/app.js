@@ -195,6 +195,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     onGesture: handleGestureEvent,
     onScroll: handleGestureScroll,
     onPinchMove: handleGesturePinch,
+    onTwoHandZoom: handleTwoHandZoom,
   });
 });
 
@@ -414,22 +415,34 @@ function handleGestureEvent(gestureType) {
     return;
   }
 
+  // Dos manos en paralelo (a golpes): ampliar / reducir el mapa por niveles discretos
+  if (gestureType === "zoom-in" || gestureType === "zoom-out") {
+    if (state.activeTab !== "indoor-nav") return;
+    const svg = document.querySelector("#indoor-nav-stage .indoor-map-svg");
+    if (!svg) return;
+    const levels = [1, 1.5, 2.1, 2.8];
+    const cur = state.indoorNav.zoom || 1;
+    let idx = levels.findIndex((lv) => Math.abs(lv - cur) < 0.15);
+    if (idx === -1) idx = 0;
+    const nextIdx =
+      gestureType === "zoom-in"
+        ? Math.min(levels.length - 1, idx + 1)
+        : Math.max(0, idx - 1);
+    state.indoorNav.zoom = levels[nextIdx];
+    if (state.indoorNav.zoom <= 1) {
+      state.indoorNav.panX = 0;
+      state.indoorNav.panY = 0;
+    }
+    svg.style.transform = `translate(${state.indoorNav.panX}px, ${state.indoorNav.panY}px) scale(${state.indoorNav.zoom})`;
+    return;
+  }
+
   // Desplazamiento horizontal (izquierda / derecha)
   if (gestureType === "swipe-left" || gestureType === "swipe-right") {
     const dir = gestureType === "swipe-left" ? 1 : -1;
     if (state.activeTab === "dining") {
       state.diningDayIndex = (state.diningDayIndex + dir + 6) % 6;
       renderDining();
-    } else if (state.activeTab === "indoor-nav" && state.indoorNav.route) {
-      const floors = state.indoorNav.route.plantas || ["PB"];
-      if (floors.length > 1) {
-        const curIdx = Math.max(0, floors.indexOf(state.indoorNav.selectedFloor));
-        state.indoorNav.selectedFloor = floors[(curIdx + dir + floors.length) % floors.length];
-        state.indoorNav.zoom = 1;
-        state.indoorNav.panX = 0;
-        state.indoorNav.panY = 0;
-        renderIndoorNav();
-      }
     } else if (state.activeTab === "home") {
       state.newsIndex = (state.newsIndex + dir + NEWS_ITEMS.length) % NEWS_ITEMS.length;
       updateNewsBanner();
@@ -447,12 +460,15 @@ function handleGestureEvent(gestureType) {
       const act = document.getElementById("activities-content");
       if (act) act.scrollBy({ top: stepDir * act.clientHeight * 0.85, behavior: "smooth" });
     } else if (state.activeTab === "indoor-nav" && state.indoorNav.route) {
-      const floors = state.indoorNav.route.plantas || ["PB"];
-      if (floors.length > 1) {
-        const curIdx = Math.max(0, floors.indexOf(state.indoorNav.selectedFloor));
-        const nextIdx = Math.max(0, Math.min(floors.length - 1, curIdx + stepDir));
+      const rank = { PSS: -1, PB: 0, P1: 1, P2: 2, P3: 3, P4: 4 };
+      const floorsAsc = [...(state.indoorNav.route.plantas || ["PB"])].sort(
+        (a, b) => (rank[a] ?? 0) - (rank[b] ?? 0)
+      );
+      if (floorsAsc.length > 1) {
+        const curIdx = Math.max(0, floorsAsc.indexOf(state.indoorNav.selectedFloor));
+        const nextIdx = Math.max(0, Math.min(floorsAsc.length - 1, curIdx + stepDir));
         if (nextIdx !== curIdx) {
-          state.indoorNav.selectedFloor = floors[nextIdx];
+          state.indoorNav.selectedFloor = floorsAsc[nextIdx];
           state.indoorNav.zoom = 1;
           state.indoorNav.panX = 0;
           state.indoorNav.panY = 0;
@@ -461,6 +477,26 @@ function handleGestureEvent(gestureType) {
       }
     }
   }
+}
+
+function handleTwoHandZoom({ deltaDist, dx, dy }) {
+  resetIdleTimer();
+  if (state.activeTab !== "indoor-nav") return;
+  const svg = document.querySelector("#indoor-nav-stage .indoor-map-svg");
+  if (!svg) return;
+
+  const nextZoom = Math.max(1, Math.min(3.2, (state.indoorNav.zoom || 1) + deltaDist * 0.018));
+  state.indoorNav.zoom = nextZoom;
+  if (nextZoom <= 1.02) {
+    state.indoorNav.zoom = 1;
+    state.indoorNav.panX = 0;
+    state.indoorNav.panY = 0;
+  } else {
+    const maxPan = 220 * (nextZoom - 1);
+    state.indoorNav.panX = Math.max(-maxPan, Math.min(maxPan, (state.indoorNav.panX || 0) + dx * 1.4));
+    state.indoorNav.panY = Math.max(-maxPan, Math.min(maxPan, (state.indoorNav.panY || 0) - dy * 1.4));
+  }
+  svg.style.transform = `translate(${state.indoorNav.panX}px, ${state.indoorNav.panY}px) scale(${state.indoorNav.zoom})`;
 }
 
 function handleGestureScroll({ dy }) {
@@ -1694,7 +1730,11 @@ function renderIndoorNav() {
   const lang = getLang();
   const en = lang === "en";
   const { route, title, selectedFloor, showSteps } = state.indoorNav;
-  const routeFloors = route.plantas && route.plantas.length ? route.plantas : ["PB"];
+  const floorRank = { PSS: -1, PB: 0, P1: 1, P2: 2, P3: 3, P4: 4 };
+  // Orden vertical tipo ascensor: planta más alta arriba, más baja abajo
+  const routeFloorsDesc = [...(route.plantas && route.plantas.length ? route.plantas : ["PB"])].sort(
+    (a, b) => (floorRank[b] ?? 0) - (floorRank[a] ?? 0)
+  );
   const steps = generarPasosRuta(route, title, lang);
   const mapSvg = renderIndoorMapSvg(route, selectedFloor, lang);
 
@@ -1713,23 +1753,35 @@ function renderIndoorNav() {
       </div>
     </div>
 
-    <div class="indoor-floor-tabs">
-      ${routeFloors
-        .map((f) => {
-          const isActive = selectedFloor === f;
-          return `
-            <button class="indoor-floor-btn gesture-target is-route-floor ${isActive ? "is-active" : ""}"
-                    data-action="select-indoor-floor"
-                    data-floor="${f}">
-              ${formatearPlanta(f, lang)}
-            </button>
-          `;
-        })
-        .join("")}
-    </div>
-
     <div class="indoor-map-card">
       ${mapSvg}
+
+      <div class="indoor-floor-rail" aria-label="${en ? "Route floors" : "Plantas del recorrido"}">
+        ${
+          routeFloorsDesc.length > 1
+            ? `<span class="indoor-rail-arrow" aria-hidden="true">▲</span>`
+            : ""
+        }
+        ${routeFloorsDesc
+          .map((f) => {
+            const isActive = selectedFloor === f;
+            return `
+              <button class="indoor-floor-btn gesture-target is-route-floor ${isActive ? "is-active" : ""}"
+                      data-action="select-indoor-floor"
+                      data-floor="${f}"
+                      title="${formatearPlanta(f, lang)}">
+                ${etiquetaCortaPlanta(f)}
+              </button>
+            `;
+          })
+          .join("")}
+        ${
+          routeFloorsDesc.length > 1
+            ? `<span class="indoor-rail-arrow" aria-hidden="true">▼</span>`
+            : ""
+        }
+      </div>
+
       <div class="indoor-map-legend">
         <span class="indoor-legend-item"><span class="indoor-legend-dot" style="background:#10B981"></span>${en ? "Totem" : "Tótem"}</span>
         <span class="indoor-legend-item"><span class="indoor-legend-dot" style="background:#2563EB"></span>${en ? "Route" : "Ruta"}</span>

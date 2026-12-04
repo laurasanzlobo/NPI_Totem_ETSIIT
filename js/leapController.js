@@ -39,6 +39,7 @@ export class LeapController {
     this.lastFistAt = 0;
     this.lastPalmAt = 0;
     this.lastVGuideAt = 0;
+    this.lastZoomStepAt = 0;
 
     this.fistHoldStart = 0;
     this.palmHoldStart = 0;
@@ -46,6 +47,10 @@ export class LeapController {
 
     this.lastPinchPos = null;
     this.lastOpenPalmPos = null;
+    this.twoHandAnchorDist = null;
+    this.lastTwoHandDist = null;
+    this.lastTwoHandTime = 0;
+    this.lastZoomDir = null;
 
     this.connect();
   }
@@ -108,6 +113,9 @@ export class LeapController {
       this._resetHoldTimers();
       this.lastPinchPos = null;
       this.lastOpenPalmPos = null;
+      this.twoHandAnchorDist = null;
+      this.lastTwoHandDist = null;
+      this.lastTwoHandTime = 0;
       this.smoothX = null;
       this.smoothY = null;
       return;
@@ -115,6 +123,68 @@ export class LeapController {
 
     // 1. Despertar portada automáticamente al acercar la mano
     this.callbacks.onHandPresent?.();
+
+    // 1B. Gesto de DOS MANOS rectas en paralelo (a golpes discretos):
+    // - Separar > 45 mm -> zoom-in (+1 nivel)
+    // - Juntar < -45 mm -> zoom-out (-1 nivel)
+    // - Margen de bloqueo de 1800 ms en la dirección contraria tras cada golpe
+    if (frame.hands.length >= 2) {
+      const h0 = frame.hands[0];
+      const h1 = frame.hands[1];
+      const p0 = h0.stabilizedPalmPosition || h0.palmPosition;
+      const p1 = h1.stabilizedPalmPosition || h1.palmPosition;
+      const open0 = (h0.grabStrength ?? 0) < 0.78;
+      const open1 = (h1.grabStrength ?? 0) < 0.78;
+
+      if (p0 && p1 && open0 && open1) {
+        const dist = Math.hypot(p0[0] - p1[0], p0[1] - p1[1], p0[2] - p1[2]);
+        const mid = [(p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5];
+
+        const rect = this.frameEl.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(1, (mid[0] + 175) / 350));
+        const ny = Math.max(0, Math.min(1, 1 - (mid[1] - 85) / 270));
+        this._showCursor(nx * rect.width, ny * rect.height);
+        this._setCursorIcon("⤢");
+        this._resetHoldTimers();
+        this._resetHover();
+        this.lastOpenPalmPos = null;
+        this.lastPinchPos = null;
+
+        if (this.twoHandAnchorDist === null) {
+          this.twoHandAnchorDist = dist;
+          return;
+        }
+
+        const sinceLast = now - this.lastZoomStepAt;
+        const diff = dist - this.twoHandAnchorDist;
+        const sameDirReady = sinceLast > 650;
+        const oppDirBlocked = sinceLast < 1800;
+
+        if (diff > 45) {
+          if (this.lastZoomDir === "out" && oppDirBlocked) {
+            // Bloqueado el sentido contrario: reajustar ancla sin disparar
+            this.twoHandAnchorDist = dist;
+          } else if (sameDirReady) {
+            this.lastZoomStepAt = now;
+            this.lastZoomDir = "in";
+            this.twoHandAnchorDist = dist;
+            this.callbacks.onGesture?.("zoom-in");
+          }
+        } else if (diff < -45) {
+          if (this.lastZoomDir === "in" && oppDirBlocked) {
+            // Bloqueado el sentido contrario: reajustar ancla para permitir otro zoom-in
+            this.twoHandAnchorDist = dist;
+          } else if (sameDirReady) {
+            this.lastZoomStepAt = now;
+            this.lastZoomDir = "out";
+            this.twoHandAnchorDist = dist;
+            this.callbacks.onGesture?.("zoom-out");
+          }
+        }
+        return;
+      }
+    }
+    this.twoHandAnchorDist = null;
 
     const hand = frame.hands[0];
     const pointables = (frame.pointables || []).filter((p) => p.handId === hand.id);
