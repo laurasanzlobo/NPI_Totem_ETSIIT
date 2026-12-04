@@ -1808,15 +1808,59 @@ body {
    ========================================================================== */
 .air-cursor {
   position: absolute;
-  width: 64px;
-  height: 64px;
-  margin-left: -32px;
-  margin-top: -32px;
+  width: 68px;
+  height: 68px;
+  margin-left: -24px;
+  margin-top: -12px;
   pointer-events: none;
   z-index: 800;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.cursor-hand-img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.32));
+  transition: transform 0.12s ease;
+}
+
+.air-cursor.is-open .cursor-hand-img {
+  width: 60px;
+  height: 60px;
+}
+
+.air-cursor-p2 {
+  margin-left: -34px;
+  margin-top: -12px;
+  z-index: 799;
+}
+
+.air-cursor .cursor-state-icon {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  z-index: 3;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #facc15;
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+}
+
+.air-cursor .cursor-state-icon.hidden {
+  display: none;
 }
 
 .cursor-ring {
@@ -5820,7 +5864,7 @@ body {
   display: block;
   transform-origin: center center;
   will-change: transform;
-  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.08s linear;
 }
 
 .indoor-dest-pulse {
@@ -6088,4 +6132,36 @@ body {
   position: relative;
   overflow: hidden;
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
+}
+
+
+/* Animación de deslizamiento horizontal al cambiar de día en Comedor */
+.dining-menus-grid.is-slide-next {
+  animation: diningSlideNext 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dining-menus-grid.is-slide-prev {
+  animation: diningSlidePrev 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes diningSlideNext {
+  from {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes diningSlidePrev {
+  from {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }

@@ -128,6 +128,7 @@ const state = {
   profPage: 0,
   selectedProfessorId: null,
   diningDayIndex: 0,
+  diningSlideDir: "",
   libOthersOpen: false,
   servicesMode: "clubs",
   indoorNav: {
@@ -194,8 +195,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     },
     onGesture: handleGestureEvent,
     onScroll: handleGestureScroll,
-    onPinchMove: handleGesturePinch,
-    onTwoHandZoom: handleTwoHandZoom,
+    isMapActive: () => state.activeTab === "indoor-nav" && !isQrModalOpen(),
+    onMapVControl: handleMapVControl,
   });
 });
 
@@ -402,9 +403,6 @@ function handleGestureEvent(gestureType) {
         const officeLabel = (prof.despacho || "ETSIIT").replaceAll("_", " ");
         openIndoorGuide(prof.despacho || "", `${prof.nombre} (${officeLabel})`, "professors");
       }
-    } else if (state.activeTab === "indoor-nav") {
-      state.indoorNav.showSteps = !state.indoorNav.showSteps;
-      renderIndoorNav();
     }
     return;
   }
@@ -441,6 +439,7 @@ function handleGestureEvent(gestureType) {
   if (gestureType === "swipe-left" || gestureType === "swipe-right") {
     const dir = gestureType === "swipe-left" ? 1 : -1;
     if (state.activeTab === "dining") {
+      state.diningSlideDir = dir > 0 ? "next" : "prev";
       state.diningDayIndex = (state.diningDayIndex + dir + 6) % 6;
       renderDining();
     } else if (state.activeTab === "home") {
@@ -479,22 +478,24 @@ function handleGestureEvent(gestureType) {
   }
 }
 
-function handleTwoHandZoom({ deltaDist, dx, dy }) {
+function handleMapVControl({ dx, dy, dz }) {
   resetIdleTimer();
   if (state.activeTab !== "indoor-nav") return;
   const svg = document.querySelector("#indoor-nav-stage .indoor-map-svg");
   if (!svg) return;
 
-  const nextZoom = Math.max(1, Math.min(3.2, (state.indoorNav.zoom || 1) + deltaDist * 0.018));
+  // Dos dedos en «V»: acercar a la pantalla (-Z) => ampliar; alejar (+Z) => reducir; mover => desplazar
+  const nextZoom = Math.max(1, Math.min(3.2, (state.indoorNav.zoom || 1) - dz * 0.014));
   state.indoorNav.zoom = nextZoom;
   if (nextZoom <= 1.02) {
     state.indoorNav.zoom = 1;
     state.indoorNav.panX = 0;
     state.indoorNav.panY = 0;
   } else {
-    const maxPan = 220 * (nextZoom - 1);
-    state.indoorNav.panX = Math.max(-maxPan, Math.min(maxPan, (state.indoorNav.panX || 0) + dx * 1.4));
-    state.indoorNav.panY = Math.max(-maxPan, Math.min(maxPan, (state.indoorNav.panY || 0) - dy * 1.4));
+    const maxPanX = 280 * (nextZoom - 1);
+    const maxPanY = 300 * (nextZoom - 1);
+    state.indoorNav.panX = Math.max(-maxPanX, Math.min(maxPanX, (state.indoorNav.panX || 0) + dx * 3.0));
+    state.indoorNav.panY = Math.max(-maxPanY, Math.min(maxPanY, (state.indoorNav.panY || 0) - dy * 3.0));
   }
   svg.style.transform = `translate(${state.indoorNav.panX}px, ${state.indoorNav.panY}px) scale(${state.indoorNav.zoom})`;
 }
@@ -687,17 +688,24 @@ function bindGlobalEvents() {
         break;
       }
       case "dining-prev":
+        state.diningSlideDir = "prev";
         state.diningDayIndex = (state.diningDayIndex - 1 + WEEKLY_MENUS.length) % WEEKLY_MENUS.length;
         renderDining();
         break;
       case "dining-next":
+        state.diningSlideDir = "next";
         state.diningDayIndex = (state.diningDayIndex + 1) % WEEKLY_MENUS.length;
         renderDining();
         break;
-      case "dining-day":
-        state.diningDayIndex = Number(btn.dataset.day);
-        renderDining();
+      case "dining-day": {
+        const nextDay = Number(btn.dataset.day);
+        if (nextDay !== state.diningDayIndex) {
+          state.diningSlideDir = nextDay > state.diningDayIndex ? "next" : "prev";
+          state.diningDayIndex = nextDay;
+          renderDining();
+        }
         break;
+      }
       case "dining-open-others":
         renderOtherDining();
         switchTab("other-dining");
@@ -1239,6 +1247,13 @@ function renderDining() {
   const upcoming = getUpcomingDiningDays(lang);
   if (state.diningDayIndex >= upcoming.length) state.diningDayIndex = 0;
   const current = upcoming[state.diningDayIndex].menu;
+  const slideCls =
+    state.diningSlideDir === "next"
+      ? "is-slide-next"
+      : state.diningSlideDir === "prev"
+        ? "is-slide-prev"
+        : "";
+  state.diningSlideDir = "";
 
   stageEl.innerHTML = `
     <div class="section-hero-title is-dining">
@@ -1271,7 +1286,7 @@ function renderDining() {
         .join("")}
     </div>
 
-    <div class="dining-menus-grid">
+    <div class="dining-menus-grid ${slideCls}">
       <article class="dining-menu-card is-trad">
         <div class="dining-menu-head">
           <span class="dining-menu-pill">${t("dining.traditional")}</span>
