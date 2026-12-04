@@ -6,6 +6,69 @@ import * as THREE from "three";
 import { GLTFLoader } from "../vendor/GLTFLoader.js";
 
 let sharedModelPromise = null;
+let sharedGrassTexture = null;
+
+function getGrassTexture() {
+  if (sharedGrassTexture) return sharedGrassTexture;
+  const size = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  // Base verde césped natural
+  ctx.fillStyle = "#4d7c3f";
+  ctx.fillRect(0, 0, size, size);
+
+  // Manchas orgánicas suaves para evitar repetición uniforme
+  const patches = [
+    "rgba(60, 102, 48, 0.28)",
+    "rgba(96, 144, 72, 0.24)",
+    "rgba(70, 114, 54, 0.26)",
+    "rgba(112, 152, 82, 0.16)",
+  ];
+  let seed = 1337;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  for (let i = 0; i < 240; i++) {
+    ctx.fillStyle = patches[i % patches.length];
+    const x = rand() * size;
+    const y = rand() * size;
+    const r = 14 + rand() * 44;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Briznas finas de césped
+  for (let i = 0; i < 6500; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const h = 3 + rand() * 6;
+    const lean = (rand() - 0.5) * 3;
+    const shade = 52 + Math.floor(rand() * 48);
+    const green = 94 + Math.floor(rand() * 58);
+    const blue = 40 + Math.floor(rand() * 28);
+    ctx.strokeStyle = `rgba(${shade}, ${green}, ${blue}, 0.42)`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + lean, y - h);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(34, 34);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  sharedGrassTexture = tex;
+  return tex;
+}
 
 function getNormalizedEtsiitModel() {
   if (sharedModelPromise) return sharedModelPromise;
@@ -106,28 +169,50 @@ export class EtsiitViewer3D {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(this.options.backgroundColor);
-    this.scene.fog = new THREE.Fog(this.options.backgroundColor, 6.5, 16);
+    this.scene.fog = new THREE.Fog(this.options.backgroundColor, 5.2, 16.5);
 
-    this.camera = new THREE.PerspectiveCamera(42, width / height, 0.05, 50);
+    this.camera = new THREE.PerspectiveCamera(42, width / height, 0.05, 80);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.container.appendChild(this.renderer.domElement);
 
-    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 1.2);
+    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x3b5c33, 1.25);
     this.scene.add(hemi);
 
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.3);
-    dirLight.position.set(3.5, 5.5, 3.2);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    dirLight.position.set(3.5, 5.8, 3.2);
     dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 0.5;
+    dirLight.shadow.camera.far = 20;
+    dirLight.shadow.camera.left = -4;
+    dirLight.shadow.camera.right = 4;
+    dirLight.shadow.camera.top = 4;
+    dirLight.shadow.camera.bottom = -4;
     this.scene.add(dirLight);
 
     const accentLight = new THREE.DirectionalLight(0xe2e8f0, 0.5);
     accentLight.position.set(-4, 2.2, -3);
     this.scene.add(accentLight);
+
+    // Suelo extenso y continuo de césped (se funde suavemente con el horizonte)
+    const groundGeom = new THREE.CircleGeometry(42, 72);
+    const groundMat = new THREE.MeshStandardMaterial({
+      map: getGrassTexture(),
+      roughness: 0.94,
+      metalness: 0.0,
+    });
+    const groundMesh = new THREE.Mesh(groundGeom, groundMat);
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.position.y = -0.004;
+    groundMesh.receiveShadow = true;
+    this.scene.add(groundMesh);
 
     this.modelGroup = new THREE.Group();
     this.scene.add(this.modelGroup);
