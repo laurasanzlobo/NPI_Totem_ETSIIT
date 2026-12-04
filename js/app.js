@@ -453,7 +453,7 @@ function handleGestureEvent(gestureType) {
   if (gestureType === "swipe-up" || gestureType === "swipe-down") {
     const stepDir = gestureType === "swipe-up" ? 1 : -1;
     if (state.activeTab === "professors") {
-      const vp = document.getElementById("prof-grid-viewport");
+      const vp = document.getElementById("professors-grid");
       if (vp) vp.scrollBy({ top: stepDir * vp.clientHeight, behavior: "smooth" });
     } else if (state.activeTab === "activities") {
       const act = document.getElementById("activities-content");
@@ -505,7 +505,7 @@ function handleGestureScroll({ dy }) {
   if (state.isCoverVisible || isQrModalOpen()) return;
   const deltaPx = -dy * 2.4;
   if (state.activeTab === "professors") {
-    const vp = document.getElementById("prof-grid-viewport");
+    const vp = document.getElementById("professors-grid");
     if (vp) vp.scrollTop += deltaPx;
   } else if (state.activeTab === "activities") {
     const act = document.getElementById("activities-content");
@@ -847,7 +847,7 @@ function openContextualQr() {
     return;
   }
   if (state.activeTab === "professors" && state.selectedProfessorId) {
-    document.querySelector('#prof-grid-viewport [data-action="prof-email-qr"]')?.click();
+    document.querySelector('#professors-grid [data-action="prof-email-qr"]')?.click();
     return;
   }
 }
