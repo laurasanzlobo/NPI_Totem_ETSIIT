@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Leap Motion Web Actions Demo</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --accent: #38bdf8;
+    }
+    body.grab-theme {
+      --bg: #1e1b4b;
+      --card: #312e81;
+      --accent: #f472b6;
+    }
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+      display: flex; flex-direction: column; align-items: center; padding: 24px;
+      transition: background 0.3s; overflow: hidden;
+    }
+    .status {
+      padding: 8px 16px; border-radius: 999px; background: var(--card);
+      font-size: 14px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.1);
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(3, 220px); gap: 16px; margin: 20px 0;
+    }
+    .action-btn {
+      background: var(--card); border: 2px solid transparent; border-radius: 14px;
+      padding: 28px 16px; text-align: center; cursor: pointer; transition: 0.15s;
+      user-select: none;
+    }
+    .action-btn.hovered { border-color: var(--accent); transform: scale(1.04); }
+    .action-btn.active { background: var(--accent); color: #0f172a; font-weight: 700; }
+    .carousel {
+      width: 692px; padding: 22px; background: var(--card); border-radius: 14px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .log {
+      width: 692px; margin-top: 16px; padding: 12px 16px; background: rgba(0,0,0,0.35);
+      border-radius: 10px; font-family: monospace; font-size: 13px; color: #cbd5e1;
+    }
+    #cursor {
+      position: fixed; width: 24px; height: 24px; border-radius: 50%;
+      border: 3px solid var(--accent); background: rgba(56, 189, 248, 0.25);
+      pointer-events: none; transform: translate(-50%, -50%);
+      transition: width 0.1s, height 0.1s, background 0.1s; display: none; z-index: 99;
+    }
+    #cursor.pinching {
+      width: 16px; height: 16px; background: #4ade80; border-color: #4ade80;
+    }
+  </style>
+</head>
+<body>
+  <div id="cursor"></div>
+  <h1>Leap Motion → Web App</h1>
+  <div class="status" id="status">Conectando a ws://localhost:6437...</div>
+
+  <div class="grid">
+    <div class="action-btn" data-action="Contador +1">
+      <h3>Contador</h3>
+      <p id="counter">0</p>
+      <small>Haz Pinch encima</small>
+    </div>
+    <div class="action-btn" data-action="Reproducir / Pausar">
+      <h3>Multimedia</h3>
+      <p id="media">Pausado</p>
+      <small>Haz Pinch encima</small>
+    </div>
+    <div class="action-btn" data-action="Alerta">
+      <h3>Notificacion</h3>
+      <p id="ping">Listo</p>
+      <small>Haz Pinch encima</small>
+    </div>
+  </div>
+
+  <div class="carousel">
+    <span>Tarjeta activa (haz Swipe izq/der):</span>
+    <strong id="slide">Slide 1 / 4</strong>
+  </div>
+
+  <div class="log" id="log">Esperando manos... (Pinch = clic | Puño = tema | Swipe = cambiar slide)</div>
+
+  <script>
+    const statusEl = document.getElementById("status");
+    const cursorEl = document.getElementById("cursor");
+    const logEl = document.getElementById("log");
+    const buttons = [...document.querySelectorAll(".action-btn")];
+
+    let count = 0;
+    let playing = false;
+    let slide = 1;
+    let wasPinching = false;
+    let wasGrabbing = false;
+    let lastSwipeAt = 0;
+
+    function triggerButton(btn) {
+      btn.classList.add("active");
+      setTimeout(() => btn.classList.remove("active"), 220);
+      const name = btn.dataset.action;
+      if (name === "Contador +1") {
+        count++;
+        document.getElementById("counter").textContent = count;
+      } else if (name === "Reproducir / Pausar") {
+        playing = !playing;
+        document.getElementById("media").textContent = playing ? "Reproduciendo" : "Pausado";
+      } else {
+        document.getElementById("ping").textContent = "¡Accion OK!";
+        setTimeout(() => (document.getElementById("ping").textContent = "Listo"), 900);
+      }
+      logEl.textContent = `Accion ejecutada por Pinch: ${name}`;
+    }
+
+    buttons.forEach((b) => b.addEventListener("click", () => triggerButton(b)));
+
+    const ws = new WebSocket("ws://localhost:6437");
+    ws.onopen = () => (statusEl.textContent = "Conectado a ws://localhost:6437");
+    ws.onclose = () => (statusEl.textContent = "Desconectado de ws://localhost:6437");
+
+    ws.onmessage = (ev) => {
+      const data = JSON.parse(ev.data);
+      if (data.event !== "tracking") return;
+
+      if (!data.hands || data.hands.length === 0) {
+        cursorEl.style.display = "none";
+        buttons.forEach((b) => b.classList.remove("hovered"));
+        return;
+      }
+
+      const hand = data.hands[0];
+      // Mapear coordenadas X (-150..150 mm) e Y (80..320 mm) a pantalla
+      const nx = Math.min(1, Math.max(0, (hand.palm.pos[0] + 150) / 300));
+      const ny = Math.min(1, Math.max(0, 1 - (hand.palm.pos[1] - 80) / 240));
+      const sx = nx * window.innerWidth;
+      const sy = ny * window.innerHeight;
+
+      cursorEl.style.display = "block";
+      cursorEl.style.left = `${sx}px`;
+      cursorEl.style.top = `${sy}px`;
+
+      let hoveredBtn = null;
+      buttons.forEach((btn) => {
+        const r = btn.getBoundingClientRect();
+        const over = sx >= r.left && sx <= r.right && sy >= r.top && sy <= r.bottom;
+        btn.classList.toggle("hovered", over);
+        if (over) hoveredBtn = btn;
+      });
+
+      // Gesto 1: Pinch -> Clic
+      const pinching = hand.pinch > 0.78;
+      cursorEl.classList.toggle("pinching", pinching);
+      if (pinching && !wasPinching && hoveredBtn) {
+        triggerButton(hoveredBtn);
+      }
+      wasPinching = pinching;
+
+      // Gesto 2: Puño (Grab) -> Cambiar tema
+      const grabbing = hand.grab > 0.85;
+      if (grabbing && !wasGrabbing) {
+        document.body.classList.toggle("grab-theme");
+        logEl.textContent = "Gesto Puño detectado: tema cambiado";
+      }
+      wasGrabbing = grabbing;
+
+      // Gesto 3: Swipe horizontal rapido
+      const vx = hand.palm.vel[0];
+      const now = performance.now();
+      if (Math.abs(vx) > 450 && now - lastSwipeAt > 700) {
+        slide = vx > 0 ? (slide % 4) + 1 : ((slide + 2) % 4) + 1;
+        document.getElementById("slide").textContent = `Slide ${slide} / 4`;
+        logEl.textContent = `Gesto Swipe ${vx > 0 ? "DERECHA" : "IZQUIERDA"} -> Slide ${slide}`;
+        lastSwipeAt = now;
+      }
+    };
+  </script>
+</body>
+</html>
