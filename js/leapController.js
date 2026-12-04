@@ -1,12 +1,14 @@
 /**
- * Controlador de interacción aérea (WebSocket local ws://localhost:6437/v6.json).
+ * Controlador de interacción aérea Leap Motion (WebSocket local ws://localhost:6437/v6.json).
  *
- * Gestos soportados:
- * - Estándar: Swipe (horizontal), Screen Tap / Key Tap + cursor aéreo con dwell click.
- * - Propios:
- *   1. Pellizco (Pinch): distancia euclídea pulgar–índice < 36 mm -> rotar/zoom 3D.
- *   2. Puño cerrado (Fist): grabStrength > 0.85 mantenido 600 ms -> abrir QR contextual.
- *   3. Palma abierta frontal (Palm Stop): >=4 dedos extendidos y palmNormal.z > 0.65 -> cerrar/volver.
+ * Catálogo de gestos:
+ * 1. Despertar portada: presencia de mano (hands.length > 0).
+ * 2. Puntero aéreo + Dwell (0.9 s): dedo índice extendido (punta estabilizada, sin Screen/Key Tap).
+ * 3. Desplazar 4 direcciones: mano abierta (4-5 dedos) -> scroll vertical continuo + swipe 4 direcciones.
+ * 4. Cómo llegar (atajo rápido): dos dedos en «V» (índice + corazón extendidos ~0.5 s).
+ * 5. QR contextual: puño cerrado mantenido ~0.6 s.
+ * 6. Zoom / Pan: pellizco (Pinch) pulgar + índice.
+ * 7. Volver atrás / Cerrar: palma abierta frontal («Stop») mantenida ~0.65 s.
  */
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 26;
@@ -23,17 +25,27 @@ export class LeapController {
     this.cursorEl = document.getElementById("air-cursor");
     this.cursorRingEl = document.getElementById("cursor-ring-progress");
     this.cursorIconEl = document.getElementById("cursor-state-icon");
+
     this.currentHoverEl = null;
     this.hoverStartTime = 0;
     this.dwellDurationMs = 900;
 
+    // Suavizado exponencial del puntero (dedo índice)
+    this.smoothX = null;
+    this.smoothY = null;
+
+    // Temporizadores y cooldowns
     this.lastSwipeAt = 0;
-    this.lastTapAt = 0;
     this.lastFistAt = 0;
     this.lastPalmAt = 0;
+    this.lastVGuideAt = 0;
+
     this.fistHoldStart = 0;
     this.palmHoldStart = 0;
+    this.vGuideHoldStart = 0;
+
     this.lastPinchPos = null;
+    this.lastOpenPalmPos = null;
 
     this.connect();
   }
@@ -80,6 +92,12 @@ export class LeapController {
     this.reconnectTimer = setTimeout(() => this.connect(), 4000);
   }
 
+  _resetHoldTimers(except = null) {
+    if (except !== "fist") this.fistHoldStart = 0;
+    if (except !== "palm") this.palmHoldStart = 0;
+    if (except !== "v-guide") this.vGuideHoldStart = 0;
+  }
+
   _processFrame(frame) {
     if (!frame || !Array.isArray(frame.hands)) return;
 
@@ -87,110 +105,203 @@ export class LeapController {
 
     if (frame.hands.length === 0) {
       this._hideCursor();
-      this.fistHoldStart = 0;
-      this.palmHoldStart = 0;
+      this._resetHoldTimers();
       this.lastPinchPos = null;
+      this.lastOpenPalmPos = null;
+      this.smoothX = null;
+      this.smoothY = null;
       return;
     }
 
-    // Despertar portada automáticamente al acercar la mano
+    // 1. Despertar portada automáticamente al acercar la mano
     this.callbacks.onHandPresent?.();
 
-    // 1. Gestos estándar (Swipe, ScreenTap, KeyTap)
-    if (Array.isArray(frame.gestures)) {
+    const hand = frame.hands[0];
+    const pointables = (frame.pointables || []).filter((p) => p.handId === hand.id);
+    const thumb = pointables.find((p) => p.type === 0);
+    const index = pointables.find((p) => p.type === 1);
+    const middle = pointables.find((p) => p.type === 2);
+    const ring = pointables.find((p) => p.type === 3);
+    const pinky = pointables.find((p) => p.type === 4);
+    const extendedCount = pointables.filter((p) => p.extended).length;
+
+    const palmPos = hand.stabilizedPalmPosition || hand.palmPosition || [0, 200, 0];
+    const palmVel = hand.palmVelocity || [0, 0, 0];
+    const palmSpeed = Math.hypot(palmVel[0] || 0, palmVel[1] || 0, palmVel[2] || 0);
+
+    // 2. Gestos nativos Swipe en 4 direcciones (sin Screen Tap / Key Tap)
+    if (Array.isArray(frame.gestures) && now - this.lastSwipeAt > 650) {
       for (const g of frame.gestures) {
-        if (g.type === "swipe" && g.state === "stop" && now - this.lastSwipeAt > 650) {
+        if (g.type === "swipe" && g.state === "stop") {
           const dirX = g.direction?.[0] ?? 0;
-          if (Math.abs(dirX) > 0.55) {
+          const dirY = g.direction?.[1] ?? 0;
+          if (Math.abs(dirX) >= Math.abs(dirY) && Math.abs(dirX) > 0.55) {
             this.lastSwipeAt = now;
             this.callbacks.onGesture?.(dirX > 0 ? "swipe-right" : "swipe-left");
+            break;
+          } else if (Math.abs(dirY) > Math.abs(dirX) && Math.abs(dirY) > 0.55) {
+            this.lastSwipeAt = now;
+            this.callbacks.onGesture?.(dirY > 0 ? "swipe-up" : "swipe-down");
+            break;
           }
-        } else if ((g.type === "screenTap" || g.type === "keyTap") && now - this.lastTapAt > 500) {
-          this.lastTapAt = now;
-          this._triggerHoveredElement();
         }
       }
     }
 
-    const hand = frame.hands[0];
-    const pos = hand.stabilizedPalmPosition || hand.palmPosition || [0, 200, 0];
-    const pointables = (frame.pointables || []).filter((p) => p.handId === hand.id);
-    const extendedCount = pointables.filter((p) => p.extended).length;
+    // Posición en pantalla: usar la punta estabilizada del dedo índice para apuntar con precisión
+    const pointer3D =
+      index && index.extended
+        ? index.stabilizedTipPosition || index.tipPosition || palmPos
+        : palmPos;
 
     const rect = this.frameEl.getBoundingClientRect();
-    const normX = Math.max(0, Math.min(1, (pos[0] + 180) / 360));
-    const normY = Math.max(0, Math.min(1, 1 - (pos[1] - 80) / 280));
-    const localX = normX * rect.width;
-    const localY = normY * rect.height;
+    const normX = Math.max(0, Math.min(1, (pointer3D[0] + 175) / 350));
+    const normY = Math.max(0, Math.min(1, 1 - (pointer3D[1] - 85) / 270));
+    const rawX = normX * rect.width;
+    const rawY = normY * rect.height;
 
-    this._showCursor(localX, localY);
+    const alpha = 0.28;
+    this.smoothX = this.smoothX === null ? rawX : this.smoothX + (rawX - this.smoothX) * alpha;
+    this.smoothY = this.smoothY === null ? rawY : this.smoothY + (rawY - this.smoothY) * alpha;
 
-    // 2. Gesto propio 1: Pellizco (Pinch)
-    const thumb = pointables.find((p) => p.type === 0);
-    const index = pointables.find((p) => p.type === 1);
-    let isPinching = (hand.pinchStrength ?? 0) > 0.78;
-    if (thumb?.tipPosition && index?.tipPosition) {
+    this._showCursor(this.smoothX, this.smoothY);
+
+    // 3. Pellizco (Pinch): zoom/pan mapa interior o rotación 3D
+    const isFist =
+      (hand.grabStrength ?? 0) > 0.85 ||
+      (extendedCount === 0 && (hand.sphereRadius ?? 99) < 48);
+
+    let isPinching = !isFist && (hand.pinchStrength ?? 0) > 0.8;
+    if (!isFist && thumb?.tipPosition && index?.tipPosition) {
       const distMm = Math.hypot(
         thumb.tipPosition[0] - index.tipPosition[0],
         thumb.tipPosition[1] - index.tipPosition[1],
         thumb.tipPosition[2] - index.tipPosition[2]
       );
-      if (distMm < 36) isPinching = true;
+      if (distMm < 34) isPinching = true;
     }
 
     if (isPinching) {
       this._setCursorIcon("◉");
+      this._resetHoldTimers();
+      this.lastOpenPalmPos = null;
       if (this.lastPinchPos) {
         this.callbacks.onPinchMove?.({
-          dx: pos[0] - this.lastPinchPos[0],
-          dy: pos[1] - this.lastPinchPos[1],
-          dz: pos[2] - this.lastPinchPos[2],
+          dx: palmPos[0] - this.lastPinchPos[0],
+          dy: palmPos[1] - this.lastPinchPos[1],
+          dz: palmPos[2] - this.lastPinchPos[2],
         });
       }
-      this.lastPinchPos = [...pos];
+      this.lastPinchPos = [...palmPos];
       this._resetHover();
       return;
     } else {
       this.lastPinchPos = null;
     }
 
-    // 3. Gesto propio 2: Puño cerrado (QR contextual)
-    const isFist = (hand.grabStrength ?? 0) > 0.85 || (extendedCount === 0 && (hand.sphereRadius ?? 99) < 46);
+    // 4. Puño cerrado (Fist): abrir QR contextual
     if (isFist) {
       this._setCursorIcon("◆");
+      this._resetHoldTimers("fist");
+      this.lastOpenPalmPos = null;
       if (!this.fistHoldStart) this.fistHoldStart = now;
-      if (now - this.fistHoldStart > 600 && now - this.lastFistAt > 1500) {
+      const ratio = Math.min(1, (now - this.fistHoldStart) / 600);
+      this._setRingProgress(ratio);
+      if (ratio >= 1 && now - this.lastFistAt > 1500) {
         this.lastFistAt = now;
         this.fistHoldStart = 0;
+        this._setRingProgress(0);
         this.callbacks.onGesture?.("fist");
       }
-      this._resetHover();
+      this._resetHover(false);
       return;
-    } else {
-      this.fistHoldStart = 0;
     }
 
-    // 4. Gesto propio 3: Palma abierta frontal (Volver / Cerrar)
+    // 5. Dos dedos en «V» (índice + corazón extendidos, anular + meñique plegados): Cómo llegar rápido
+    const isVGuide =
+      Boolean(index?.extended) &&
+      Boolean(middle?.extended) &&
+      !ring?.extended &&
+      !pinky?.extended;
+
+    if (isVGuide) {
+      this._setCursorIcon("✌");
+      this._resetHoldTimers("v-guide");
+      this.lastOpenPalmPos = null;
+      if (!this.vGuideHoldStart) this.vGuideHoldStart = now;
+      const ratio = Math.min(1, (now - this.vGuideHoldStart) / 500);
+      this._setRingProgress(ratio);
+      if (ratio >= 1 && now - this.lastVGuideAt > 1500) {
+        this.lastVGuideAt = now;
+        this.vGuideHoldStart = 0;
+        this._setRingProgress(0);
+        this.callbacks.onGesture?.("v-guide");
+      }
+      this._resetHover(false);
+      return;
+    }
+
+    // 6. Palma abierta frontal («Stop» quieta): Volver atrás / Cerrar modal
     const palmNormalZ = hand.palmNormal?.[2] ?? 0;
-    const isPalmStop = extendedCount >= 4 && palmNormalZ > 0.65;
+    const isPalmStop = extendedCount >= 4 && palmNormalZ > 0.68 && palmSpeed < 130;
     if (isPalmStop) {
-      this._setCursorIcon("○");
+      this._setCursorIcon("✋");
+      this._resetHoldTimers("palm");
+      this.lastOpenPalmPos = null;
       if (!this.palmHoldStart) this.palmHoldStart = now;
-      if (now - this.palmHoldStart > 650 && now - this.lastPalmAt > 1500) {
+      const ratio = Math.min(1, (now - this.palmHoldStart) / 650);
+      this._setRingProgress(ratio);
+      if (ratio >= 1 && now - this.lastPalmAt > 1500) {
         this.lastPalmAt = now;
         this.palmHoldStart = 0;
+        this._setRingProgress(0);
         this.callbacks.onGesture?.("palm");
       }
-      this._resetHover();
+      this._resetHover(false);
       return;
-    } else {
-      this.palmHoldStart = 0;
     }
 
-    // 5. Hover aéreo + Dwell Click
+    // 7. Mano abierta (4-5 dedos): modo desplazar (arriba, abajo, izquierda, derecha)
+    // Pausa el dwell para evitar pulsar botones accidentalmente mientras se desplaza
+    if (extendedCount >= 4) {
+      this._setCursorIcon("✥");
+      this._resetHoldTimers();
+      this._resetHover();
+
+      if (this.lastOpenPalmPos) {
+        const dx = palmPos[0] - this.lastOpenPalmPos[0];
+        const dy = palmPos[1] - this.lastOpenPalmPos[1];
+
+        // Scroll continuo si hay desplazamiento vertical perceptible
+        if (Math.abs(dy) > 1.2 || Math.abs(dx) > 1.2) {
+          this.callbacks.onScroll?.({ dx, dy });
+        }
+
+        // Swipe rápido por velocidad de palma abierta (respaldo al swipe nativo)
+        if (now - this.lastSwipeAt > 650) {
+          const vx = palmVel[0] || 0;
+          const vy = palmVel[1] || 0;
+          if (Math.abs(vx) > 420 && Math.abs(vx) > Math.abs(vy) * 1.35) {
+            this.lastSwipeAt = now;
+            this.callbacks.onGesture?.(vx > 0 ? "swipe-right" : "swipe-left");
+          } else if (Math.abs(vy) > 420 && Math.abs(vy) > Math.abs(vx) * 1.35) {
+            this.lastSwipeAt = now;
+            this.callbacks.onGesture?.(vy > 0 ? "swipe-up" : "swipe-down");
+          }
+        }
+      }
+      this.lastOpenPalmPos = [...palmPos];
+      return;
+    } else {
+      this.lastOpenPalmPos = null;
+    }
+
+    // 8. Puntero aéreo con dedo índice + Dwell Click (0.9 s)
+    this._resetHoldTimers();
     this._setCursorIcon("●");
-    const clientX = rect.left + localX;
-    const clientY = rect.top + localY;
+
+    const clientX = rect.left + this.smoothX;
+    const clientY = rect.top + this.smoothY;
     const elUnder = document.elementFromPoint(clientX, clientY)?.closest(".gesture-target") ?? null;
 
     if (elUnder !== this.currentHoverEl) {
@@ -243,12 +354,12 @@ export class LeapController {
     this.cursorRingEl.style.strokeDashoffset = String(offset);
   }
 
-  _resetHover() {
+  _resetHover(resetRing = true) {
     if (this.currentHoverEl) {
       this.currentHoverEl.classList.remove("gesture-hover");
       this.currentHoverEl.style.setProperty("--dwell", "0");
       this.currentHoverEl = null;
     }
-    this._setRingProgress(0);
+    if (resetRing) this._setRingProgress(0);
   }
 }

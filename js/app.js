@@ -136,6 +136,9 @@ const state = {
     selectedFloor: "PB",
     returnTab: "home",
     showSteps: false,
+    zoom: 1,
+    panX: 0,
+    panY: 0,
   },
 };
 
@@ -190,6 +193,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       resetIdleTimer();
     },
     onGesture: handleGestureEvent,
+    onScroll: handleGestureScroll,
+    onPinchMove: handleGesturePinch,
   });
 });
 
@@ -358,42 +363,137 @@ function handleGestureEvent(gestureType) {
     return;
   }
 
+  // Palma abierta frontal («Stop»): volver atrás / cerrar
   if (gestureType === "palm") {
     if (isQrModalOpen()) {
       closeQrModal();
+    } else if (state.activeTab === "indoor-nav" && state.indoorNav.showSteps) {
+      state.indoorNav.showSteps = false;
+      renderIndoorNav();
+    } else if (state.activeTab === "indoor-nav") {
+      switchTab(state.indoorNav.returnTab || "home");
     } else if (state.activeTab === "professors" && state.selectedProfessorId) {
-      state.selectedProfessorId = null;
-      renderProfessors();
+      closeProfessorDetailAnimated();
+    } else if (state.activeTab === "professors") {
+      switchTab("services");
+    } else if (state.activeTab === "other-libraries") {
+      switchTab("libraries");
+    } else if (state.activeTab === "other-dining") {
+      switchTab("dining");
     } else if (state.activeTab !== "home") {
       switchTab("home");
+    } else {
+      showCover();
     }
     return;
   }
 
+  // Dos dedos en «V»: Cómo llegar rápido según la pantalla actual
+  if (gestureType === "v-guide") {
+    const en = getLang() === "en";
+    if (state.activeTab === "dining") {
+      openIndoorGuide("Comedor_PSS", en ? "Aynadamar Dining Hall" : "Comedor Aynadamar", "dining");
+    } else if (state.activeTab === "libraries") {
+      openIndoorGuide("Biblioteca", en ? "ETSIIT Library" : "Biblioteca ETSIIT", "libraries");
+    } else if (state.activeTab === "professors" && state.selectedProfessorId) {
+      const prof = state.professors.find((p) => p.id === state.selectedProfessorId);
+      if (prof) {
+        const officeLabel = (prof.despacho || "ETSIIT").replaceAll("_", " ");
+        openIndoorGuide(prof.despacho || "", `${prof.nombre} (${officeLabel})`, "professors");
+      }
+    } else if (state.activeTab === "indoor-nav") {
+      state.indoorNav.showSteps = !state.indoorNav.showSteps;
+      renderIndoorNav();
+    }
+    return;
+  }
+
+  // Puño cerrado: sacar QR contextual
   if (gestureType === "fist") {
     openContextualQr();
     return;
   }
 
+  // Desplazamiento horizontal (izquierda / derecha)
   if (gestureType === "swipe-left" || gestureType === "swipe-right") {
     const dir = gestureType === "swipe-left" ? 1 : -1;
     if (state.activeTab === "dining") {
-      state.diningDayIndex = (state.diningDayIndex + dir + WEEKLY_MENUS.length) % WEEKLY_MENUS.length;
+      state.diningDayIndex = (state.diningDayIndex + dir + 6) % 6;
       renderDining();
-    } else if (state.activeTab === "libraries") {
-      state.libDeckIndex = (state.libDeckIndex + dir + 4) % 4;
-      renderLibraries();
-    } else if (state.activeTab === "professors") {
-      changeProfPage(dir);
+    } else if (state.activeTab === "indoor-nav" && state.indoorNav.route) {
+      const floors = state.indoorNav.route.plantas || ["PB"];
+      if (floors.length > 1) {
+        const curIdx = Math.max(0, floors.indexOf(state.indoorNav.selectedFloor));
+        state.indoorNav.selectedFloor = floors[(curIdx + dir + floors.length) % floors.length];
+        state.indoorNav.zoom = 1;
+        state.indoorNav.panX = 0;
+        state.indoorNav.panY = 0;
+        renderIndoorNav();
+      }
     } else if (state.activeTab === "home") {
       state.newsIndex = (state.newsIndex + dir + NEWS_ITEMS.length) % NEWS_ITEMS.length;
       updateNewsBanner();
-    } else {
-      const idx = TAB_ORDER.indexOf(state.activeTab);
-      const nextIdx = (idx + dir + TAB_ORDER.length) % TAB_ORDER.length;
-      switchTab(TAB_ORDER[nextIdx]);
+    }
+    return;
+  }
+
+  // Desplazamiento vertical (arriba / abajo)
+  if (gestureType === "swipe-up" || gestureType === "swipe-down") {
+    const stepDir = gestureType === "swipe-up" ? 1 : -1;
+    if (state.activeTab === "professors") {
+      const vp = document.getElementById("prof-grid-viewport");
+      if (vp) vp.scrollBy({ top: stepDir * vp.clientHeight, behavior: "smooth" });
+    } else if (state.activeTab === "activities") {
+      const act = document.getElementById("activities-content");
+      if (act) act.scrollBy({ top: stepDir * act.clientHeight * 0.85, behavior: "smooth" });
+    } else if (state.activeTab === "indoor-nav" && state.indoorNav.route) {
+      const floors = state.indoorNav.route.plantas || ["PB"];
+      if (floors.length > 1) {
+        const curIdx = Math.max(0, floors.indexOf(state.indoorNav.selectedFloor));
+        const nextIdx = Math.max(0, Math.min(floors.length - 1, curIdx + stepDir));
+        if (nextIdx !== curIdx) {
+          state.indoorNav.selectedFloor = floors[nextIdx];
+          state.indoorNav.zoom = 1;
+          state.indoorNav.panX = 0;
+          state.indoorNav.panY = 0;
+          renderIndoorNav();
+        }
+      }
     }
   }
+}
+
+function handleGestureScroll({ dy }) {
+  resetIdleTimer();
+  if (state.isCoverVisible || isQrModalOpen()) return;
+  const deltaPx = -dy * 2.4;
+  if (state.activeTab === "professors") {
+    const vp = document.getElementById("prof-grid-viewport");
+    if (vp) vp.scrollTop += deltaPx;
+  } else if (state.activeTab === "activities") {
+    const act = document.getElementById("activities-content");
+    if (act) act.scrollTop += deltaPx;
+  }
+}
+
+function handleGesturePinch({ dx, dy, dz }) {
+  resetIdleTimer();
+  if (state.activeTab !== "indoor-nav") return;
+  const svg = document.querySelector("#indoor-nav-stage .indoor-map-svg");
+  if (!svg) return;
+
+  const nextZoom = Math.max(1, Math.min(2.8, (state.indoorNav.zoom || 1) - dz * 0.012));
+  state.indoorNav.zoom = nextZoom;
+  if (nextZoom <= 1.02) {
+    state.indoorNav.zoom = 1;
+    state.indoorNav.panX = 0;
+    state.indoorNav.panY = 0;
+  } else {
+    const maxPan = 140 * (nextZoom - 1);
+    state.indoorNav.panX = Math.max(-maxPan, Math.min(maxPan, (state.indoorNav.panX || 0) + dx * 1.4));
+    state.indoorNav.panY = Math.max(-maxPan, Math.min(maxPan, (state.indoorNav.panY || 0) - dy * 1.4));
+  }
+  svg.style.transform = `translate(${state.indoorNav.panX}px, ${state.indoorNav.panY}px) scale(${state.indoorNav.zoom})`;
 }
 
 function bindGlobalEvents() {
@@ -508,6 +608,9 @@ function bindGlobalEvents() {
         break;
       case "select-indoor-floor":
         state.indoorNav.selectedFloor = btn.dataset.floor;
+        state.indoorNav.zoom = 1;
+        state.indoorNav.panX = 0;
+        state.indoorNav.panY = 0;
         renderIndoorNav();
         break;
       case "toggle-indoor-steps":
@@ -691,31 +794,18 @@ function rerenderAll() {
 }
 
 function openContextualQr() {
+  if (state.activeTab === "indoor-nav" && state.indoorNav.route) {
+    document.querySelector('#indoor-nav-stage [data-action="open-route-qr"]')?.click();
+    return;
+  }
   if (state.activeTab === "dining") {
-    const menu = WEEKLY_MENUS[state.diningDayIndex];
-    renderQrModal({
-      title: `${t("dining.title")} · ${menu.day[getLang()]}`,
-      description: menu.traditional.first[getLang()],
-      payload: `etsiit://dining?hall=aynadamar&day=${state.diningDayIndex}`,
-    });
+    document.querySelector('#dining-stage [data-action="qr-dining"]')?.click();
     return;
   }
   if (state.activeTab === "professors" && state.selectedProfessorId) {
-    const prof = state.professors.find((p) => p.id === state.selectedProfessorId);
-    if (prof) {
-      renderQrModal({
-        title: prof.nombre,
-        description: `${t("prof.office")} ${prof.despacho}`,
-        payload: `etsiit://professor?id=${encodeURIComponent(prof.id)}&office=${encodeURIComponent(prof.despacho)}`,
-      });
-      return;
-    }
+    document.querySelector('#prof-grid-viewport [data-action="prof-email-qr"]')?.click();
+    return;
   }
-  renderQrModal({
-    title: "PuntoInfo ETSIIT",
-    description: "ETSIIT · UGR",
-    payload: `etsiit://totem?tab=${state.activeTab}`,
-  });
 }
 
 /* ============================================================================
