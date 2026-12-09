@@ -53,6 +53,7 @@ export class LeapController {
     this.lastVMapPos = null;
     this.lastOpenPalmPos = null;
     this.lastReportedHold = null;
+    this.primaryHandId = null;
 
     this.connect();
   }
@@ -110,12 +111,15 @@ export class LeapController {
 
     const now = performance.now();
 
-    if (frame.hands.length === 0) {
+    const validHands = frame.hands.filter((h) => (h.confidence ?? 1) >= 0.45);
+
+    if (validHands.length === 0) {
       this._hideCursor();
       this._resetHoldTimers();
       this._emitGestureProgress(null, 0);
       this.lastVMapPos = null;
       this.lastOpenPalmPos = null;
+      this.primaryHandId = null;
       this.smoothX = null;
       this.smoothY = null;
       return;
@@ -124,25 +128,33 @@ export class LeapController {
     // 1. Despertar portada automáticamente al acercar la mano
     this.callbacks.onHandPresent?.();
 
-    // Mostrar segundo cursor rojo invertido si hay 2 manos visibles (solo visual)
-    if (frame.hands.length >= 2) {
-      const h0 = frame.hands[0];
-      const h1 = frame.hands[1];
-      const p0 = h0.stabilizedPalmPosition || h0.palmPosition;
-      const p1 = h1.stabilizedPalmPosition || h1.palmPosition;
-      if (p0 && p1) {
-        const leftPos =
-          h0.type === "left" || (h0.type !== "right" && p0[0] < p1[0]) ? p0 : p1;
+    // Mantener la mano principal estable para que una mano fantasma no robe el cursor
+    let hand = validHands.find((h) => h.id === this.primaryHandId);
+    if (!hand) {
+      hand = [...validHands].sort((a, b) => (b.confidence ?? 1) - (a.confidence ?? 1))[0];
+      this.primaryHandId = hand.id;
+    }
+
+    // Mostrar segundo cursor rojo solo si hay una segunda mano real (alta confianza y separada >80 mm)
+    const otherHand = validHands.find((h) => h.id !== hand.id && (h.confidence ?? 1) >= 0.8);
+    if (otherHand) {
+      const pMain = hand.stabilizedPalmPosition || hand.palmPosition;
+      const pOther = otherHand.stabilizedPalmPosition || otherHand.palmPosition;
+      const distHands =
+        pMain && pOther
+          ? Math.hypot(pMain[0] - pOther[0], pMain[1] - pOther[1], pMain[2] - pOther[2])
+          : 0;
+      if (pOther && distHands > 80) {
         const rect = this.frameEl.getBoundingClientRect();
-        const lx = Math.max(0, Math.min(1, (leftPos[0] + 175) / 350)) * rect.width;
-        const ly = Math.max(0, Math.min(1, 1 - (leftPos[1] - 85) / 270)) * rect.height;
+        const lx = Math.max(0, Math.min(1, (pOther[0] + 175) / 350)) * rect.width;
+        const ly = Math.max(0, Math.min(1, 1 - (pOther[1] - 85) / 270)) * rect.height;
         this._showCursor2(lx, ly, "open");
+      } else {
+        this._hideCursor2();
       }
     } else {
       this._hideCursor2();
     }
-
-    const hand = frame.hands[0];
     const pointables = (frame.pointables || []).filter((p) => p.handId === hand.id);
     const thumb = pointables.find((p) => p.type === 0);
     const index = pointables.find((p) => p.type === 1);
@@ -205,10 +217,13 @@ export class LeapController {
       this._resetHoldTimers("palm");
       this.lastOpenPalmPos = null;
       this.lastVMapPos = null;
-      if (!this.palmHoldStart) this.palmHoldStart = now;
-      const ratio = Math.min(1, (now - this.palmHoldStart) / 450);
-      if (now - this.lastPalmAt > 1300) {
-        if (now - this.palmHoldStart > 450) {
+      if (now - this.lastPalmAt <= 1300) {
+        this.palmHoldStart = 0;
+        this._emitGestureProgress(null, 0);
+      } else {
+        if (!this.palmHoldStart) this.palmHoldStart = now;
+        const ratio = Math.min(1, (now - this.palmHoldStart) / 700);
+        if (now - this.palmHoldStart > 700) {
           this.lastPalmAt = now;
           this.palmHoldStart = 0;
           this._emitGestureProgress(null, 0);
@@ -216,29 +231,31 @@ export class LeapController {
         } else {
           this._emitGestureProgress("palm", ratio);
         }
-      } else {
-        this._emitGestureProgress(null, 0);
       }
       this._resetHover();
       return;
     }
 
-    // 4. Puño cerrado (Fist): abrir QR contextual (ningún dedo principal extendido)
+    // 4. Puño cerrado (Fist): abrir QR contextual (puño cerrado de verdad, sin falsos disparos con mano relajada)
     const isFist =
+      extendedCount === 0 &&
       !index?.extended &&
       !middle?.extended &&
       !ring?.extended &&
       !pinky?.extended &&
-      ((hand.grabStrength ?? 0) > 0.78 || (extendedCount === 0 && (hand.sphereRadius ?? 99) < 52));
+      (hand.grabStrength ?? 0) > 0.88;
 
     if (isFist) {
       this._setCursorIcon("◆");
       this._resetHoldTimers("fist");
       this.lastOpenPalmPos = null;
       this.lastVMapPos = null;
-      if (!this.fistHoldStart) this.fistHoldStart = now;
-      const ratio = Math.min(1, (now - this.fistHoldStart) / 500);
-      if (now - this.lastFistAt > 1500) {
+      if (now - this.lastFistAt <= 1500) {
+        this.fistHoldStart = 0;
+        this._emitGestureProgress(null, 0);
+      } else {
+        if (!this.fistHoldStart) this.fistHoldStart = now;
+        const ratio = Math.min(1, (now - this.fistHoldStart) / 650);
         if (ratio >= 1) {
           this.lastFistAt = now;
           this.fistHoldStart = 0;
@@ -247,21 +264,29 @@ export class LeapController {
         } else {
           this._emitGestureProgress("fist", ratio);
         }
-      } else {
-        this._emitGestureProgress(null, 0);
       }
       this._resetHover(false);
       return;
     }
 
-    // 5. Dos dedos en «V» (índice + corazón extendidos, anular + meñique plegados):
-    // - En el mapa interior: acercar/alejar = zoom y mover = desplazar el plano
-    // - En Comedor, Biblioteca y Profesores: atajo rápido «Cómo llegar» (~0.5 s)
+    // 5. Dos dedos en «V» (índice + corazón extendidos Y separados en V, anular + meñique plegados):
+    // Exigir separación mínima (> 32 mm) entre puntas de índice y corazón evita confundirlo al señalar con un dedo
+    let vSpreadOk = true;
+    if (index?.tipPosition && middle?.tipPosition) {
+      const vDistMm = Math.hypot(
+        index.tipPosition[0] - middle.tipPosition[0],
+        index.tipPosition[1] - middle.tipPosition[1],
+        index.tipPosition[2] - middle.tipPosition[2]
+      );
+      vSpreadOk = vDistMm > 32;
+    }
+
     const isVGesture =
       Boolean(index?.extended) &&
       Boolean(middle?.extended) &&
       !ring?.extended &&
-      !pinky?.extended;
+      !pinky?.extended &&
+      vSpreadOk;
 
     if (isVGesture) {
       this._setCursorIcon("✌");
@@ -284,9 +309,12 @@ export class LeapController {
       }
 
       this.lastVMapPos = null;
-      if (!this.vGuideHoldStart) this.vGuideHoldStart = now;
-      const ratio = Math.min(1, (now - this.vGuideHoldStart) / 500);
-      if (now - this.lastVGuideAt > 1500) {
+      if (now - this.lastVGuideAt <= 1500) {
+        this.vGuideHoldStart = 0;
+        this._emitGestureProgress(null, 0);
+      } else {
+        if (!this.vGuideHoldStart) this.vGuideHoldStart = now;
+        const ratio = Math.min(1, (now - this.vGuideHoldStart) / 500);
         if (ratio >= 1) {
           this.lastVGuideAt = now;
           this.vGuideHoldStart = 0;
@@ -295,8 +323,6 @@ export class LeapController {
         } else {
           this._emitGestureProgress("v-guide", ratio);
         }
-      } else {
-        this._emitGestureProgress(null, 0);
       }
       this._resetHover(false);
       return;
@@ -317,22 +343,25 @@ export class LeapController {
       if (this.lastOpenPalmPos) {
         const dx = palmPos[0] - this.lastOpenPalmPos[0];
         const dy = palmPos[1] - this.lastOpenPalmPos[1];
+        const dz = palmPos[2] - this.lastOpenPalmPos[2];
 
-        // Scroll continuo si hay desplazamiento vertical perceptible
-        if (Math.abs(dy) > 1.2 || Math.abs(dx) > 1.2) {
-          this.callbacks.onScroll?.({ dx, dy });
+        // Scroll continuo si hay desplazamiento vertical (Y) o adelante/atrás (Z) perceptible
+        if (Math.abs(dy) > 0.5 || Math.abs(dz) > 0.5 || Math.abs(dx) > 0.5) {
+          this.callbacks.onScroll?.({ dx, dy, dz });
         }
 
         // Swipe rápido por velocidad de palma abierta
         if (now - this.lastSwipeAt > 650) {
           const vx = palmVel[0] || 0;
           const vy = palmVel[1] || 0;
-          if (Math.abs(vx) > 420 && Math.abs(vx) > Math.abs(vy) * 1.35) {
+          const vz = palmVel[2] || 0;
+          const domVert = Math.abs(vy) >= Math.abs(vz) ? vy : -vz;
+          if (Math.abs(vx) > 280 && Math.abs(vx) > Math.abs(domVert) * 1.25) {
             this.lastSwipeAt = now;
             this.callbacks.onGesture?.(vx > 0 ? "swipe-right" : "swipe-left");
-          } else if (Math.abs(vy) > 420 && Math.abs(vy) > Math.abs(vx) * 1.35) {
+          } else if (Math.abs(domVert) > 220 && Math.abs(domVert) > Math.abs(vx) * 1.25) {
             this.lastSwipeAt = now;
-            this.callbacks.onGesture?.(vy > 0 ? "swipe-up" : "swipe-down");
+            this.callbacks.onGesture?.(domVert > 0 ? "swipe-up" : "swipe-down");
           }
         }
       }

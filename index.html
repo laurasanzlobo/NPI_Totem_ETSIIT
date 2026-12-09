@@ -68,10 +68,25 @@
 
         <span id="clock-time" class="clock-time">--:--</span>
 
-        <button id="btn-lang" class="icon-pill icon-pill-lang gesture-target" data-action="toggle-lang" aria-label="Idioma">
-          <svg class="lang-dwell-ring" viewBox="0 0 140 90" aria-hidden="true"><rect x="4" y="4" width="132" height="82" rx="16" /></svg>
-          <span id="lang-label"></span>
-        </button>
+        <div class="header-right-actions">
+          <button id="btn-gesture-help"
+                  type="button"
+                  class="gesture-help-btn gesture-target"
+                  data-action="open-help"
+                  aria-label="Abrir guía visual de gestos disponibles"
+                  aria-haspopup="dialog"
+                  aria-expanded="false">
+            <span class="gesture-help-btn-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.3a2.8 2.8 0 0 1 5.3 1c0 1.8-2.7 2.2-2.7 3.7"/><circle cx="12" cy="17.2" r="0.9" fill="currentColor" stroke="none"/></svg>
+            </span>
+            <span id="gesture-help-btn-label" data-i18n="gestures.barHelp">Ayuda</span>
+          </button>
+
+          <button id="btn-lang" class="icon-pill icon-pill-lang gesture-target" data-action="toggle-lang" aria-label="Idioma">
+            <svg class="lang-dwell-ring" viewBox="0 0 140 90" aria-hidden="true"><rect x="4" y="4" width="132" height="82" rx="16" /></svg>
+            <span id="lang-label"></span>
+          </button>
+        </div>
       </header>
 
       <!-- =========================================================

@@ -2223,6 +2223,14 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  position: relative;
+}
+
+.header-right-actions {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  flex-shrink: 0;
 }
 
 .totem-header .clock-time {
@@ -2866,7 +2874,7 @@ body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  scroll-snap-type: y mandatory;
+  scroll-snap-type: y proximity;
   scrollbar-width: none;
   -ms-overflow-style: none;
   margin: 0 -1.2cqw;
@@ -4354,7 +4362,7 @@ body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  scroll-snap-type: y mandatory;
+  scroll-snap-type: y proximity;
   padding-right: 0;
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -6292,22 +6300,22 @@ body {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1.8cqw;
-  padding: 1.8cqw 2.8cqw;
+  justify-content: center;
+  padding: 1.8cqw 3cqw;
   background: #0f172a;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
   color: #f1f5f9;
   user-select: none;
   -webkit-user-select: none;
+  pointer-events: none;
 }
 
 .gesture-bar-hints {
   display: flex;
   align-items: center;
-  gap: 1.8cqw;
+  justify-content: center;
+  gap: 2.6cqw;
   min-width: 0;
-  flex: 1;
   pointer-events: none;
   cursor: default;
 }
@@ -6315,16 +6323,12 @@ body {
 .gesture-hint-item {
   display: inline-flex;
   align-items: center;
-  gap: 1.1cqw;
+  gap: 1.2cqw;
   min-width: 0;
-  font-size: 2.35cqw;
+  font-size: 2.55cqw;
   font-weight: 600;
   line-height: 1.18;
   color: rgba(241, 245, 249, 0.92);
-}
-
-.gesture-hint-item.is-select {
-  flex: 1 1 auto;
 }
 
 .gesture-hint-item.is-back {
@@ -6349,11 +6353,6 @@ body {
 }
 
 .gesture-hint-label {
-  white-space: normal;
-  overflow-wrap: break-word;
-}
-
-.gesture-hint-item.is-back .gesture-hint-label {
   white-space: nowrap;
 }
 
@@ -6369,18 +6368,18 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 1.4cqw;
-  padding: 1.7cqw 3.1cqw;
-  border-radius: 999px;
-  border: 1.5px solid rgba(255, 255, 255, 0.24);
-  background: linear-gradient(135deg, var(--ugr-red) 0%, var(--ugr-red-dark) 100%);
+  gap: 1.2cqw;
+  height: 7.4cqw;
+  padding: 0 2.6cqw;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(166, 25, 46, 0.92);
   color: #ffffff;
   font-family: inherit;
-  font-size: 2.7cqw;
+  font-size: 2.55cqw;
   font-weight: 700;
   letter-spacing: 0.01em;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
@@ -6388,7 +6387,7 @@ body {
 .gesture-help-btn.gesture-hover {
   transform: scale(1.04);
   border-color: #facc15;
-  box-shadow: 0 6px 18px rgba(166, 25, 46, 0.45);
+  box-shadow: 0 4px 14px rgba(166, 25, 46, 0.45);
   outline: none;
 }
 
@@ -6396,8 +6395,8 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3.8cqw;
-  height: 3.8cqw;
+  width: 3.6cqw;
+  height: 3.6cqw;
 }
 
 .gesture-help-btn-icon svg {
@@ -6407,15 +6406,15 @@ body {
 
 /* ---------- MODAL DE GUÍA VISUAL CONTEXTUAL ---------- */
 .help-modal-card {
-  width: 92%;
+  width: 93%;
   max-width: none;
-  max-height: 86%;
-  padding: 4.6cqw 4.2cqw 4cqw;
-  border-radius: 22px;
-  gap: 3cqw;
+  max-height: 94%;
+  padding: 2.8cqw 3.2cqw 2.6cqw;
+  border-radius: 20px;
+  gap: 1.5cqw;
   text-align: left;
   align-items: stretch;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .help-modal-header {
@@ -6423,20 +6422,21 @@ body {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 0.9cqw;
+  gap: 0.4cqw;
+  flex-shrink: 0;
 }
 
 .help-modal-header h3 {
   margin: 0;
-  font-size: 4.8cqw;
+  font-size: 4cqw;
   font-weight: 800;
   color: var(--ink-primary);
-  line-height: 1.15;
+  line-height: 1.12;
 }
 
 .help-modal-context {
   margin: 0;
-  font-size: 2.9cqw;
+  font-size: 2.55cqw;
   font-weight: 600;
   color: var(--ugr-red);
 }
@@ -6444,8 +6444,15 @@ body {
 .gesture-help-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2.6cqw;
+  gap: 1.5cqw;
   width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.gesture-help-cards::-webkit-scrollbar {
+  display: none;
 }
 
 .gesture-help-cards.is-single {
@@ -6457,24 +6464,45 @@ body {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 2cqw;
-  padding: 3.4cqw 2.8cqw;
-  border-radius: 16px;
+  gap: 0.8cqw;
+  padding: 1.7cqw 1.8cqw;
+  border-radius: 14px;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
   pointer-events: none;
   cursor: default;
 }
 
+.gesture-help-cards.is-odd-many .gesture-help-card:last-child {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  justify-content: center;
+  text-align: left;
+  gap: 2.4cqw;
+  padding: 1.5cqw 2.6cqw;
+}
+
+.gesture-help-cards.is-odd-many .gesture-help-card:last-child .gesture-card-body {
+  align-items: flex-start;
+}
+
 .gesture-card-visual {
-  width: 13.5cqw;
-  height: 13.5cqw;
-  border-radius: 16px;
+  width: 8.8cqw;
+  height: 8.8cqw;
+  border-radius: 12px;
   display: grid;
   place-items: center;
-  padding: 2.2cqw;
+  padding: 1.4cqw;
   background: rgba(15, 23, 42, 0.06);
   color: #0f172a;
+  flex-shrink: 0;
+}
+
+.help-modal-card .action-btn-full {
+  padding: 2.3cqw 3.4cqw;
+  font-size: 2.9cqw;
+  border-radius: 12px;
+  flex-shrink: 0;
 }
 
 .gesture-card-visual svg {

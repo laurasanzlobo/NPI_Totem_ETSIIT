@@ -189,6 +189,7 @@ let idleTimer = null;
 let newsTimer = null;
 let mapControlHideTimer = null;
 let cursorPulseTimer = null;
+let coverWakeBlockedUntil = 0;
 
 const CURSOR_RING_CIRCUMFERENCE = 2 * Math.PI * 28;
 
@@ -238,7 +239,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   const totemFrame = document.getElementById("totem-app");
   new LeapController(totemFrame, {
     onHandPresent: () => {
-      if (state.isCoverVisible) hideCover();
+      if (state.isCoverVisible) {
+        if (performance.now() < coverWakeBlockedUntil) return;
+        hideCover();
+      }
       resetIdleTimer();
     },
     onGesture: handleGestureEvent,
@@ -337,6 +341,7 @@ function hideCover() {
 
 function showCover() {
   state.isCoverVisible = true;
+  coverWakeBlockedUntil = performance.now() + 3000;
   resetGestureFeedback();
   closeHelpModal();
   closeQrModal();
@@ -413,35 +418,42 @@ function updateNewsBanner() {
 function handleGestureEvent(gestureType) {
   resetIdleTimer();
   if (state.isCoverVisible) {
+    if (performance.now() < coverWakeBlockedUntil) return;
     hideCover();
     return;
   }
 
-  // Cuernos (evento "palm"): volver atrás / cerrar modales
+  // Cuernos (evento "palm"): volver atrás / cerrar modales (en Inicio no sale al salvapantallas)
   if (gestureType === "palm") {
-    triggerCursorCompletePulse();
     if (isHelpModalOpen()) {
+      triggerCursorCompletePulse();
       closeHelpModal();
     } else if (isQrModalOpen()) {
+      triggerCursorCompletePulse();
       closeQrModal();
       resetGestureFeedback();
     } else if (state.activeTab === "indoor-nav" && state.indoorNav.showSteps) {
+      triggerCursorCompletePulse();
       state.indoorNav.showSteps = false;
       renderIndoorNav();
     } else if (state.activeTab === "indoor-nav") {
+      triggerCursorCompletePulse();
       switchTab(state.indoorNav.returnTab || "home");
     } else if (state.activeTab === "professors" && state.selectedProfessorId) {
+      triggerCursorCompletePulse();
       closeProfessorDetailAnimated();
     } else if (state.activeTab === "professors") {
+      triggerCursorCompletePulse();
       switchTab("services");
     } else if (state.activeTab === "other-libraries") {
+      triggerCursorCompletePulse();
       switchTab("libraries");
     } else if (state.activeTab === "other-dining") {
+      triggerCursorCompletePulse();
       switchTab("dining");
     } else if (state.activeTab !== "home") {
+      triggerCursorCompletePulse();
       switchTab("home");
-    } else {
-      showCover();
     }
     return;
   }
@@ -519,7 +531,7 @@ function handleGestureEvent(gestureType) {
   // Desplazamiento vertical (arriba / abajo)
   if (gestureType === "swipe-up" || gestureType === "swipe-down") {
     const stepDir = gestureType === "swipe-up" ? 1 : -1;
-    if (state.activeTab === "professors") {
+    if (state.activeTab === "professors" && !state.selectedProfessorId) {
       const vp = document.getElementById("professors-grid");
       if (vp) vp.scrollBy({ top: stepDir * vp.clientHeight, behavior: "smooth" });
     } else if (state.activeTab === "activities") {
@@ -569,11 +581,12 @@ function handleMapVControl({ dx, dy, dz }) {
   svg.style.transform = `translate(${state.indoorNav.panX}px, ${state.indoorNav.panY}px) scale(${state.indoorNav.zoom})`;
 }
 
-function handleGestureScroll({ dy }) {
+function handleGestureScroll({ dy, dz = 0 }) {
   resetIdleTimer();
   if (state.isCoverVisible || isQrModalOpen() || isHelpModalOpen()) return;
-  const deltaPx = -dy * 2.4;
-  if (state.activeTab === "professors") {
+  const axisDelta = Math.abs(dy) >= Math.abs(dz) ? -dy : dz;
+  const deltaPx = axisDelta * 4.2;
+  if (state.activeTab === "professors" && !state.selectedProfessorId) {
     const vp = document.getElementById("professors-grid");
     if (vp) vp.scrollTop += deltaPx;
   } else if (state.activeTab === "activities") {
@@ -611,6 +624,7 @@ function bindGlobalEvents() {
     const action = btn.dataset.action;
     switch (action) {
       case "enter-app":
+        if (performance.now() < coverWakeBlockedUntil) break;
         hideCover();
         break;
       case "go-back":
@@ -927,7 +941,7 @@ function rerenderAll() {
    AYUDA GESTUAL HÍBRIDA (BARRA BÁSICA PERMANENTE + GUÍA VISUAL CONTEXTUAL)
    ============================================================================ */
 function getContextualBackKey() {
-  if (state.activeTab === "home") return "gestures.backExit";
+  if (state.activeTab === "home") return null;
   if (state.activeTab === "professors" && state.selectedProfessorId) return "gestures.backCloseCard";
   if (state.activeTab === "indoor-nav" && state.indoorNav.showSteps) return "gestures.backCloseSteps";
   return "gestures.back";
@@ -950,7 +964,6 @@ function getContextualGestureCards() {
     if (SHOW_HOME_NEWS) {
       cards.push({ icon: "open", nameKey: "help.name.open", actionKey: "help.act.swipeNews", hintKey: "help.hint.swipeH" });
     }
-    cards.push({ icon: "horns", nameKey: "help.name.horns", actionKey: "help.act.hornsExit", hintKey: "help.hint.hold05" });
     return cards;
   }
 
@@ -1036,33 +1049,33 @@ function getContextualGestureCards() {
 
 function renderGestureGuide() {
   const bar = document.getElementById("gesture-guide-bar");
+  const helpBtn = document.getElementById("btn-gesture-help");
+  if (helpBtn) {
+    helpBtn.setAttribute("aria-label", t("gestures.barHelpAria"));
+    helpBtn.setAttribute("aria-expanded", isHelpModalOpen() ? "true" : "false");
+  }
   if (!bar) return;
 
   bar.setAttribute("aria-label", t("gestures.barLabel"));
-  const backLabel = t(getContextualBackKey());
+  const backKey = getContextualBackKey();
+  const backHtml = backKey
+    ? `
+      <span class="gesture-bar-sep" aria-hidden="true"></span>
+      <span class="gesture-hint-item is-back">
+        <span class="gesture-hint-svg" aria-hidden="true">${GESTURE_SVGS.horns}</span>
+        <span class="gesture-hint-label">${t(backKey)}</span>
+      </span>
+    `
+    : "";
 
   bar.innerHTML = `
-    <div class="gesture-bar-hints" aria-hidden="false">
+    <div class="gesture-bar-hints">
       <span class="gesture-hint-item is-select">
         <span class="gesture-hint-svg" aria-hidden="true">${GESTURE_SVGS.point}</span>
         <span class="gesture-hint-label">${t("gestures.barSelect")}</span>
       </span>
-      <span class="gesture-bar-sep" aria-hidden="true"></span>
-      <span class="gesture-hint-item is-back">
-        <span class="gesture-hint-svg" aria-hidden="true">${GESTURE_SVGS.horns}</span>
-        <span class="gesture-hint-label">${backLabel}</span>
-      </span>
+      ${backHtml}
     </div>
-    <button id="btn-gesture-help"
-            type="button"
-            class="gesture-help-btn gesture-target"
-            data-action="open-help"
-            aria-label="${t("gestures.barHelpAria")}"
-            aria-haspopup="dialog"
-            aria-expanded="${isHelpModalOpen() ? "true" : "false"}">
-      <span class="gesture-help-btn-icon" aria-hidden="true">${GESTURE_SVGS.help}</span>
-      <span>${t("gestures.barHelp")}</span>
-    </button>
   `;
 }
 
@@ -1090,6 +1103,7 @@ function renderHelpModalContent() {
 
   const cards = getContextualGestureCards();
   gridEl.classList.toggle("is-single", cards.length === 1);
+  gridEl.classList.toggle("is-odd-many", cards.length >= 3 && cards.length % 2 === 1);
   gridEl.innerHTML = cards
     .map(
       (c) => `
@@ -1149,7 +1163,7 @@ function getHoldGestureFeedbackLabel(type) {
   if (type === "palm") {
     if (isHelpModalOpen()) return t("feedback.closeHelp");
     if (isQrModalOpen()) return t("feedback.closeQr");
-    if (state.activeTab === "home") return t("feedback.exit");
+    if (state.activeTab === "home") return null;
     if (state.activeTab === "professors" && state.selectedProfessorId) return t("feedback.closeCard");
     if (state.activeTab === "indoor-nav" && state.indoorNav.showSteps) return t("feedback.closeSteps");
     return t("feedback.back");
