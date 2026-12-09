@@ -142,6 +142,29 @@
       </main>
 
       <!-- =========================================================
+           BARRA DE AYUDA BÁSICA PERMANENTE + BOTÓN DE AYUDA
+      ========================================================== -->
+      <footer id="gesture-guide-bar" class="gesture-guide-bar" aria-live="polite" aria-label="Ayuda básica de gestos"></footer>
+
+      <!-- =========================================================
+           MODAL DE GUÍA VISUAL CONTEXTUAL DE GESTOS
+      ========================================================== -->
+      <div id="gesture-help-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title" aria-describedby="help-modal-context">
+        <div class="modal-card help-modal-card">
+          <div class="help-modal-header">
+            <span class="section-kicker">ETSIIT · UGR</span>
+            <h3 id="help-modal-title" data-i18n="help.title">Gestos disponibles</h3>
+            <p id="help-modal-context" class="help-modal-context"></p>
+          </div>
+          <div id="gesture-help-cards" class="gesture-help-cards"></div>
+          <p class="help-modal-footer-hint" data-i18n="help.closeHint">También puedes mantener los cuernos para cerrar</p>
+          <button id="btn-close-help" class="action-btn action-btn-full gesture-target" data-action="close-help" data-i18n="help.close">
+            Cerrar ayuda
+          </button>
+        </div>
+      </div>
+
+      <!-- =========================================================
            MODAL QR DINÁMICO
       ========================================================== -->
       <div id="qr-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
@@ -162,7 +185,12 @@
            CURSOR AÉREO ESTILO WII (MANO 1 AZUL + MANO 2 ROJA INVERTIDA)
       ========================================================== -->
       <div id="air-cursor" class="air-cursor hidden" aria-hidden="true">
+        <svg id="cursor-ring-svg" class="cursor-ring hidden" viewBox="0 0 64 64">
+          <circle class="cursor-ring-bg" cx="32" cy="32" r="28"></circle>
+          <circle id="cursor-ring-progress" class="cursor-ring-progress" cx="32" cy="32" r="28"></circle>
+        </svg>
         <img id="cursor-hand-img" class="cursor-hand-img" src="assets/cursors/hand_point.png" alt="" />
+        <span id="cursor-gesture-label" class="cursor-gesture-label hidden"></span>
       </div>
 
       <div id="air-cursor-2" class="air-cursor air-cursor-p2 hidden" aria-hidden="true">

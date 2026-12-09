@@ -24,6 +24,7 @@ const TAB_ORDER = ["home", "dining", "other-dining", "libraries", "other-librari
 const PROFS_PER_PAGE = 6;
 const IDLE_TIMEOUT_MS = 90_000;
 const DWELL_DURATION_MS = 900;
+const SHOW_HOME_NEWS = false;
 
 const JPEG_AVATARS = new Set([
   "avatar_01",
@@ -89,6 +90,46 @@ const NEWS_ITEMS = [
 const ICON_QR = `<svg class="qr-mini-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2"/></svg>`;
 const ICON_ROUTE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>`;
 
+const GESTURE_SVGS = {
+  point: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M21 24V10.5a2.8 2.8 0 0 1 5.6 0V22"/>
+    <path d="M26.6 21.5a2.7 2.7 0 0 1 5.4 0V25"/>
+    <path d="M32 23.5a2.6 2.6 0 0 1 5.2 0v6.5a11 11 0 0 1-11 11h-3.6c-3.8 0-6.8-1.6-9.1-4.3l-4.2-5.1a2.6 2.6 0 0 1 3.8-3.5l4.9 3.7V24"/>
+    <circle cx="23.8" cy="6.2" r="2.2" fill="currentColor" stroke="none"/>
+  </svg>`,
+  open: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M16 25V12.5a2.4 2.4 0 0 1 4.8 0V22"/>
+    <path d="M20.8 22V9.5a2.4 2.4 0 0 1 4.8 0V22"/>
+    <path d="M25.6 22V11.5a2.4 2.4 0 0 1 4.8 0V23.5"/>
+    <path d="M30.4 23.5V16a2.4 2.4 0 0 1 4.8 0v13.5a11.5 11.5 0 0 1-11.5 11.5h-2.5c-3.9 0-7-1.6-9.3-4.6l-3.8-5.1a2.5 2.5 0 0 1 3.9-3.1l4 3.3"/>
+  </svg>`,
+  v: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M19.5 24.5 15.2 10.6a2.6 2.6 0 0 1 5-1.5l3.8 12.4"/>
+    <path d="M24 21.5 27.8 9.1a2.6 2.6 0 0 1 5 1.5l-3.9 13.4"/>
+    <path d="M28.9 24a2.6 2.6 0 0 1 4.9 1.1v1.4"/>
+    <path d="M33.8 26.5a2.5 2.5 0 0 1 4.4 1.6v2.9a10.8 10.8 0 0 1-10.8 10.8h-4.2c-3.7 0-6.7-1.7-8.7-4.7l-3.3-4.9a2.5 2.5 0 0 1 3.9-3.1l3.7 3.1V24.5"/>
+  </svg>`,
+  fist: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="13" y="15" width="5.5" height="10.5" rx="2.7"/>
+    <rect x="18.5" y="13.5" width="5.8" height="12" rx="2.8"/>
+    <rect x="24.3" y="14" width="5.8" height="11.5" rx="2.8"/>
+    <rect x="30.1" y="16" width="5.4" height="10.5" rx="2.7"/>
+    <path d="M13 24.5v5.8a11 11 0 0 0 11 11h1.5a10 10 0 0 0 10-10v-5"/>
+    <path d="M13 26.5h11.5a3 3 0 0 1 0 6H19"/>
+  </svg>`,
+  horns: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M14.5 25V10.5a2.6 2.6 0 0 1 5.2 0V23"/>
+    <rect x="19.7" y="21" width="5.3" height="8" rx="2.6"/>
+    <rect x="25" y="21" width="5.3" height="8" rx="2.6"/>
+    <path d="M30.3 24V12a2.6 2.6 0 0 1 5.2 0v18.5a10.5 10.5 0 0 1-10.5 10.5h-2.8a10.2 10.2 0 0 1-9.7-7.1l-1.5-4.7a2.5 2.5 0 0 1 4.4-2.1l2.1 2.2"/>
+  </svg>`,
+  help: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9.5"/>
+    <path d="M9.4 9.3a2.8 2.8 0 0 1 5.3 1c0 1.8-2.7 2.2-2.7 3.7"/>
+    <circle cx="12" cy="17.2" r="0.9" fill="currentColor" stroke="none"/>
+  </svg>`,
+};
+
 const HOME_ICONS = {
   professors: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>`,
   dining: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>`,
@@ -146,6 +187,10 @@ const state = {
 let coverViewer3D = null;
 let idleTimer = null;
 let newsTimer = null;
+let mapControlHideTimer = null;
+let cursorPulseTimer = null;
+
+const CURSOR_RING_CIRCUMFERENCE = 2 * Math.PI * 28;
 
 /* ============================================================================
    INICIALIZACIÓN
@@ -184,7 +229,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderServices();
   renderIndoorNav();
   renderGuide();
-  startNewsCarousel();
+  renderGestureGuide();
+  if (SHOW_HOME_NEWS) {
+    startNewsCarousel();
+  }
   startConstellationLinesLoop();
 
   const totemFrame = document.getElementById("totem-app");
@@ -194,8 +242,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       resetIdleTimer();
     },
     onGesture: handleGestureEvent,
+    onGestureProgress: updateGestureProgressUI,
     onScroll: handleGestureScroll,
-    isMapActive: () => state.activeTab === "indoor-nav" && !isQrModalOpen(),
+    isMapActive: () => state.activeTab === "indoor-nav" && !isQrModalOpen() && !isHelpModalOpen(),
     onMapVControl: handleMapVControl,
   });
 });
@@ -288,6 +337,8 @@ function hideCover() {
 
 function showCover() {
   state.isCoverVisible = true;
+  resetGestureFeedback();
+  closeHelpModal();
   closeQrModal();
   switchTab("home");
   document.getElementById("cover-screen")?.classList.remove("cover-hidden");
@@ -329,6 +380,7 @@ function startClock() {
 
 function startNewsCarousel() {
   clearInterval(newsTimer);
+  if (!SHOW_HOME_NEWS) return;
   newsTimer = setInterval(() => {
     if (!state.isCoverVisible && state.activeTab === "home") {
       state.newsIndex = (state.newsIndex + 1) % NEWS_ITEMS.length;
@@ -365,10 +417,14 @@ function handleGestureEvent(gestureType) {
     return;
   }
 
-  // Palma abierta frontal («Stop»): volver atrás / cerrar
+  // Cuernos (evento "palm"): volver atrás / cerrar modales
   if (gestureType === "palm") {
-    if (isQrModalOpen()) {
+    triggerCursorCompletePulse();
+    if (isHelpModalOpen()) {
+      closeHelpModal();
+    } else if (isQrModalOpen()) {
       closeQrModal();
+      resetGestureFeedback();
     } else if (state.activeTab === "indoor-nav" && state.indoorNav.showSteps) {
       state.indoorNav.showSteps = false;
       renderIndoorNav();
@@ -390,16 +446,24 @@ function handleGestureEvent(gestureType) {
     return;
   }
 
+  // Mientras hay un modal abierto (Ayuda o QR), bloquear gestos del fondo
+  if (isHelpModalOpen() || isQrModalOpen()) {
+    return;
+  }
+
   // Dos dedos en «V»: Cómo llegar rápido según la pantalla actual
   if (gestureType === "v-guide") {
     const en = getLang() === "en";
     if (state.activeTab === "dining") {
+      triggerCursorCompletePulse();
       openIndoorGuide("Comedor_PSS", en ? "Aynadamar Dining Hall" : "Comedor Aynadamar", "dining");
     } else if (state.activeTab === "libraries") {
+      triggerCursorCompletePulse();
       openIndoorGuide("Biblioteca", en ? "ETSIIT Library" : "Biblioteca ETSIIT", "libraries");
     } else if (state.activeTab === "professors" && state.selectedProfessorId) {
       const prof = state.professors.find((p) => p.id === state.selectedProfessorId);
       if (prof) {
+        triggerCursorCompletePulse();
         const officeLabel = (prof.despacho || "ETSIIT").replaceAll("_", " ");
         openIndoorGuide(prof.despacho || "", `${prof.nombre} (${officeLabel})`, "professors");
       }
@@ -409,7 +473,10 @@ function handleGestureEvent(gestureType) {
 
   // Puño cerrado: sacar QR contextual
   if (gestureType === "fist") {
-    openContextualQr();
+    if (getHoldGestureFeedbackLabel("fist")) {
+      triggerCursorCompletePulse();
+      openContextualQr();
+    }
     return;
   }
 
@@ -442,7 +509,7 @@ function handleGestureEvent(gestureType) {
       state.diningSlideDir = dir > 0 ? "next" : "prev";
       state.diningDayIndex = (state.diningDayIndex + dir + 6) % 6;
       renderDining();
-    } else if (state.activeTab === "home") {
+    } else if (state.activeTab === "home" && SHOW_HOME_NEWS) {
       state.newsIndex = (state.newsIndex + dir + NEWS_ITEMS.length) % NEWS_ITEMS.length;
       updateNewsBanner();
     }
@@ -480,9 +547,11 @@ function handleGestureEvent(gestureType) {
 
 function handleMapVControl({ dx, dy, dz }) {
   resetIdleTimer();
-  if (state.activeTab !== "indoor-nav") return;
+  if (state.activeTab !== "indoor-nav" || isQrModalOpen() || isHelpModalOpen()) return;
   const svg = document.querySelector("#indoor-nav-stage .indoor-map-svg");
   if (!svg) return;
+
+  showMapControlIndicator();
 
   // Dos dedos en «V»: acercar a la pantalla (-Z) => ampliar; alejar (+Z) => reducir; mover => desplazar
   const nextZoom = Math.max(1, Math.min(3.2, (state.indoorNav.zoom || 1) - dz * 0.014));
@@ -502,7 +571,7 @@ function handleMapVControl({ dx, dy, dz }) {
 
 function handleGestureScroll({ dy }) {
   resetIdleTimer();
-  if (state.isCoverVisible || isQrModalOpen()) return;
+  if (state.isCoverVisible || isQrModalOpen() || isHelpModalOpen()) return;
   const deltaPx = -dy * 2.4;
   if (state.activeTab === "professors") {
     const vp = document.getElementById("professors-grid");
@@ -545,7 +614,9 @@ function bindGlobalEvents() {
         hideCover();
         break;
       case "go-back":
-        if (isQrModalOpen()) {
+        if (isHelpModalOpen()) {
+          closeHelpModal();
+        } else if (isQrModalOpen()) {
           closeQrModal();
         } else if (state.activeTab === "indoor-nav") {
           switchTab(state.indoorNav.returnTab || "home");
@@ -562,6 +633,12 @@ function bindGlobalEvents() {
         } else {
           showCover();
         }
+        break;
+      case "open-help":
+        openHelpModal();
+        break;
+      case "close-help":
+        closeHelpModal();
         break;
       case "goto-cover":
         showCover();
@@ -581,11 +658,13 @@ function bindGlobalEvents() {
         switchTab(btn.dataset.target);
         break;
       case "next-news":
+        if (!SHOW_HOME_NEWS) break;
         state.newsIndex = (state.newsIndex + 1) % NEWS_ITEMS.length;
         updateNewsBanner();
         break;
       case "close-qr":
         closeQrModal();
+        resetGestureFeedback();
         break;
       case "filter-dept":
         state.selectedDept = btn.dataset.dept;
@@ -812,6 +891,8 @@ function bindGlobalEvents() {
 
 function switchTab(tabId) {
   if (!TAB_ORDER.includes(tabId)) return;
+  resetGestureFeedback();
+  closeHelpModal();
   if (state.activeTab === "professors" && tabId !== "professors" && state.selectedProfessorId) {
     state.selectedProfessorId = null;
     renderProfessors();
@@ -823,6 +904,7 @@ function switchTab(tabId) {
   });
   const homeBtn = document.querySelector(".guide-nav [data-target=home]");
   if (homeBtn) homeBtn.disabled = tabId === "home";
+  renderGestureGuide();
 }
 
 function rerenderAll() {
@@ -835,6 +917,322 @@ function rerenderAll() {
   renderServices();
   renderIndoorNav();
   renderGuide();
+  renderGestureGuide();
+  if (isHelpModalOpen()) {
+    renderHelpModalContent();
+  }
+}
+
+/* ============================================================================
+   AYUDA GESTUAL HÍBRIDA (BARRA BÁSICA PERMANENTE + GUÍA VISUAL CONTEXTUAL)
+   ============================================================================ */
+function getContextualBackKey() {
+  if (state.activeTab === "home") return "gestures.backExit";
+  if (state.activeTab === "professors" && state.selectedProfessorId) return "gestures.backCloseCard";
+  if (state.activeTab === "indoor-nav" && state.indoorNav.showSteps) return "gestures.backCloseSteps";
+  return "gestures.back";
+}
+
+function getHelpContextKey() {
+  if (state.activeTab === "professors" && state.selectedProfessorId) {
+    return "help.ctx.professor-detail";
+  }
+  return `help.ctx.${state.activeTab}`;
+}
+
+function getContextualGestureCards() {
+  const tab = state.activeTab;
+
+  if (tab === "home") {
+    const cards = [
+      { icon: "point", nameKey: "help.name.point", actionKey: "help.act.select", hintKey: "help.hint.dwell" },
+    ];
+    if (SHOW_HOME_NEWS) {
+      cards.push({ icon: "open", nameKey: "help.name.open", actionKey: "help.act.swipeNews", hintKey: "help.hint.swipeH" });
+    }
+    cards.push({ icon: "horns", nameKey: "help.name.horns", actionKey: "help.act.hornsExit", hintKey: "help.hint.hold05" });
+    return cards;
+  }
+
+  if (tab === "dining") {
+    return [
+      { icon: "point", nameKey: "help.name.point", actionKey: "help.act.select", hintKey: "help.hint.dwell" },
+      { icon: "open", nameKey: "help.name.open", actionKey: "help.act.swipeDay", hintKey: "help.hint.swipeH" },
+      { icon: "v", nameKey: "help.name.v", actionKey: "help.act.vDining", hintKey: "help.hint.hold05" },
+      { icon: "fist", nameKey: "help.name.fist", actionKey: "help.act.fistDining", hintKey: "help.hint.hold05" },
+      { icon: "horns", nameKey: "help.name.horns", actionKey: "help.act.hornsBack", hintKey: "help.hint.hold05" },
+    ];
+  }
+
+  if (tab === "other-dining" || tab === "other-libraries") {
+    return [
+      { icon: "horns", nameKey: "help.name.horns", actionKey: "help.act.hornsBack", hintKey: "help.hint.hold05" },
+    ];
+  }
+
+  if (tab === "libraries") {
+    return [
+      { icon: "point", nameKey: "help.name.point", actionKey: "help.act.select", hintKey: "help.hint.dwell" },
+      { icon: "v", nameKey: "help.name.v", actionKey: "help.act.vLibrary", hintKey: "help.hint.hold05" },
+      { icon: "horns", nameKey: "help.name.horns", actionKey: "help.act.hornsBack", hintKey: "help.hint.hold05" },
+    ];
+  }
+
+  if (tab === "activities") {
+    return [
+      { icon: "point", nameKey: "help.name.point", actionKey: "help.act.selectEvent", hintKey: "help.hint.dwell" },
+      { icon: "open", nameKey: "help.name.open", actionKey: "help.act.scrollList", hintKey: "help.hint.scrollV" },
+      { icon: "horns", nameKey: "help.name.horns", actionKey: "help.act.hornsBack", hintKey: "help.hint.hold05" },
+    ];
+  }
+
+  if (tab === "services") {
+    return [
+      { icon: "point", nameKey: "help.name.point", actionKey: "help.act.select", hintKey: "help.hint.dwell" },
+      { icon: "horns", nameKey: "help.name.horns", actionKey: "help.act.hornsBack", hintKey: "help.hint.hold05" },
+    ];
+  }
+
+  if (tab === "professors") {
+    if (state.selectedProfessorId) {
+      return [
+        { icon: "point", nameKey: "help.name.point", actionKey: "help.act.select", hintKey: "help.hint.dwell" },
+        { icon: "v", nameKey: "help.name.v", actionKey: "help.act.vProf", hintKey: "help.hint.hold05" },
+        { icon: "fist", nameKey: "help.name.fist", actionKey: "help.act.fistProf", hintKey: "help.hint.hold05" },
+        { icon: "horns", nameKey: "help.name.horns", actionKey: "help.act.hornsCloseCard", hintKey: "help.hint.hold05" },
+      ];
+    }
+    return [
+      { icon: "point", nameKey: "help.name.point", actionKey: "help.act.selectProf", hintKey: "help.hint.dwell" },
+      { icon: "open", nameKey: "help.name.open", actionKey: "help.act.scrollList", hintKey: "help.hint.scrollV" },
+      { icon: "horns", nameKey: "help.name.horns", actionKey: "help.act.hornsBack", hintKey: "help.hint.hold05" },
+    ];
+  }
+
+  if (tab === "indoor-nav") {
+    const cards = [
+      { icon: "point", nameKey: "help.name.point", actionKey: "help.act.selectMap", hintKey: "help.hint.dwell" },
+      { icon: "v", nameKey: "help.name.v", actionKey: "help.act.vMap", hintKey: "help.hint.mapV" },
+    ];
+    const floorsCount = state.indoorNav.route?.plantas?.length || 0;
+    if (floorsCount > 1) {
+      cards.push({ icon: "open", nameKey: "help.name.open", actionKey: "help.act.swipeFloor", hintKey: "help.hint.swipeV" });
+    }
+    cards.push({ icon: "fist", nameKey: "help.name.fist", actionKey: "help.act.fistRoute", hintKey: "help.hint.hold05" });
+    cards.push({
+      icon: "horns",
+      nameKey: "help.name.horns",
+      actionKey: state.indoorNav.showSteps ? "help.act.hornsCloseSteps" : "help.act.hornsBack",
+      hintKey: "help.hint.hold05",
+    });
+    return cards;
+  }
+
+  return [
+    { icon: "point", nameKey: "help.name.point", actionKey: "help.act.select", hintKey: "help.hint.dwell" },
+    { icon: "horns", nameKey: "help.name.horns", actionKey: "help.act.hornsBack", hintKey: "help.hint.hold05" },
+  ];
+}
+
+function renderGestureGuide() {
+  const bar = document.getElementById("gesture-guide-bar");
+  if (!bar) return;
+
+  bar.setAttribute("aria-label", t("gestures.barLabel"));
+  const backLabel = t(getContextualBackKey());
+
+  bar.innerHTML = `
+    <div class="gesture-bar-hints" aria-hidden="false">
+      <span class="gesture-hint-item is-select">
+        <span class="gesture-hint-svg" aria-hidden="true">${GESTURE_SVGS.point}</span>
+        <span class="gesture-hint-label">${t("gestures.barSelect")}</span>
+      </span>
+      <span class="gesture-bar-sep" aria-hidden="true"></span>
+      <span class="gesture-hint-item is-back">
+        <span class="gesture-hint-svg" aria-hidden="true">${GESTURE_SVGS.horns}</span>
+        <span class="gesture-hint-label">${backLabel}</span>
+      </span>
+    </div>
+    <button id="btn-gesture-help"
+            type="button"
+            class="gesture-help-btn gesture-target"
+            data-action="open-help"
+            aria-label="${t("gestures.barHelpAria")}"
+            aria-haspopup="dialog"
+            aria-expanded="${isHelpModalOpen() ? "true" : "false"}">
+      <span class="gesture-help-btn-icon" aria-hidden="true">${GESTURE_SVGS.help}</span>
+      <span>${t("gestures.barHelp")}</span>
+    </button>
+  `;
+}
+
+function isHelpModalOpen() {
+  const modal = document.getElementById("gesture-help-modal");
+  return Boolean(modal && !modal.classList.contains("hidden"));
+}
+
+function setBackgroundInert(isInert) {
+  const selectors = [".totem-header", "#totem-main", "#gesture-guide-bar"];
+  selectors.forEach((sel) => {
+    const el = document.querySelector(sel);
+    if (el) el.inert = isInert;
+  });
+}
+
+function renderHelpModalContent() {
+  const ctxEl = document.getElementById("help-modal-context");
+  const gridEl = document.getElementById("gesture-help-cards");
+  if (!gridEl) return;
+
+  if (ctxEl) {
+    ctxEl.textContent = t(getHelpContextKey());
+  }
+
+  const cards = getContextualGestureCards();
+  gridEl.classList.toggle("is-single", cards.length === 1);
+  gridEl.innerHTML = cards
+    .map(
+      (c) => `
+      <article class="gesture-help-card">
+        <div class="gesture-card-visual is-${c.icon}" aria-hidden="true">
+          ${GESTURE_SVGS[c.icon] || ""}
+        </div>
+        <div class="gesture-card-body">
+          <strong class="gesture-card-name">${t(c.nameKey)}</strong>
+          <span class="gesture-card-action">${t(c.actionKey)}</span>
+          ${c.hintKey ? `<span class="gesture-card-hint">${t(c.hintKey)}</span>` : ""}
+        </div>
+      </article>
+    `
+    )
+    .join("");
+}
+
+function openHelpModal() {
+  if (state.isCoverVisible || isQrModalOpen() || isHelpModalOpen()) return;
+  const modal = document.getElementById("gesture-help-modal");
+  if (!modal) return;
+
+  resetGestureFeedback();
+  renderHelpModalContent();
+  modal.classList.remove("hidden");
+  setBackgroundInert(true);
+
+  const helpBtn = document.getElementById("btn-gesture-help");
+  if (helpBtn) helpBtn.setAttribute("aria-expanded", "true");
+
+  const closeBtn = document.getElementById("btn-close-help");
+  if (closeBtn) closeBtn.focus({ preventScroll: true });
+}
+
+function closeHelpModal() {
+  const modal = document.getElementById("gesture-help-modal");
+  if (!modal || modal.classList.contains("hidden")) return;
+
+  resetGestureFeedback();
+  modal.classList.add("hidden");
+  setBackgroundInert(false);
+
+  const helpBtn = document.getElementById("btn-gesture-help");
+  if (helpBtn) {
+    helpBtn.setAttribute("aria-expanded", "false");
+    helpBtn.focus({ preventScroll: true });
+  }
+}
+
+/* ============================================================================
+   FEEDBACK VISUAL DE GESTOS MANTENIDOS Y CONTROL CONTINUO DE MAPA
+   ============================================================================ */
+function getHoldGestureFeedbackLabel(type) {
+  if (state.isCoverVisible) return null;
+
+  if (type === "palm") {
+    if (isHelpModalOpen()) return t("feedback.closeHelp");
+    if (isQrModalOpen()) return t("feedback.closeQr");
+    if (state.activeTab === "home") return t("feedback.exit");
+    if (state.activeTab === "professors" && state.selectedProfessorId) return t("feedback.closeCard");
+    if (state.activeTab === "indoor-nav" && state.indoorNav.showSteps) return t("feedback.closeSteps");
+    return t("feedback.back");
+  }
+
+  if (isHelpModalOpen() || isQrModalOpen()) return null;
+
+  if (type === "fist") {
+    const canOpenQr =
+      state.activeTab === "dining" ||
+      (state.activeTab === "indoor-nav" && Boolean(state.indoorNav.route)) ||
+      (state.activeTab === "professors" && Boolean(state.selectedProfessorId));
+    return canOpenQr ? t("feedback.qr") : null;
+  }
+
+  if (type === "v-guide") {
+    const canOpenRoute =
+      state.activeTab === "dining" ||
+      state.activeTab === "libraries" ||
+      (state.activeTab === "professors" && Boolean(state.selectedProfessorId));
+    return canOpenRoute ? t("feedback.directions") : null;
+  }
+
+  return null;
+}
+
+function updateGestureProgressUI({ type, ratio }) {
+  const ringSvg = document.getElementById("cursor-ring-svg");
+  const ringProg = document.getElementById("cursor-ring-progress");
+  const labelEl = document.getElementById("cursor-gesture-label");
+  if (!ringSvg || !ringProg || !labelEl) return;
+
+  const label = type && ratio > 0 ? getHoldGestureFeedbackLabel(type) : null;
+  if (!label) {
+    ringSvg.classList.add("hidden");
+    ringSvg.removeAttribute("data-gesture");
+    ringProg.style.strokeDashoffset = String(CURSOR_RING_CIRCUMFERENCE);
+    labelEl.classList.add("hidden");
+    labelEl.textContent = "";
+    return;
+  }
+
+  const clamped = Math.max(0, Math.min(1, ratio));
+  ringSvg.classList.remove("hidden");
+  ringSvg.setAttribute("data-gesture", type);
+  ringProg.style.strokeDashoffset = String(CURSOR_RING_CIRCUMFERENCE * (1 - clamped));
+
+  labelEl.textContent = label;
+  labelEl.classList.remove("hidden");
+}
+
+function triggerCursorCompletePulse() {
+  const cursorEl = document.getElementById("air-cursor");
+  if (!cursorEl || cursorEl.classList.contains("hidden")) return;
+  cursorEl.classList.remove("is-gesture-complete");
+  void cursorEl.offsetWidth;
+  cursorEl.classList.add("is-gesture-complete");
+  clearTimeout(cursorPulseTimer);
+  cursorPulseTimer = setTimeout(() => {
+    cursorEl.classList.remove("is-gesture-complete");
+  }, 240);
+}
+
+function showMapControlIndicator() {
+  const pill = document.getElementById("map-v-status-pill");
+  if (!pill) return;
+  pill.textContent = t("feedback.mapControl");
+  pill.classList.remove("hidden");
+  clearTimeout(mapControlHideTimer);
+  mapControlHideTimer = setTimeout(() => {
+    pill.classList.add("hidden");
+  }, 380);
+}
+
+function hideMapControlIndicator() {
+  clearTimeout(mapControlHideTimer);
+  const pill = document.getElementById("map-v-status-pill");
+  if (pill) pill.classList.add("hidden");
+}
+
+function resetGestureFeedback() {
+  updateGestureProgressUI({ type: null, ratio: 0 });
+  hideMapControlIndicator();
 }
 
 function openContextualQr() {
@@ -867,7 +1265,10 @@ function renderGuide() {
   const occ = state.libraryPeakSim ? lib.peakOccupancy : lib.normalOccupancy;
   const freeSeats = Math.round(lib.totalSeats * (1 - occ / 100));
 
-  container.innerHTML = `
+  container.classList.toggle("has-news", SHOW_HOME_NEWS);
+
+  const newsHtml = SHOW_HOME_NEWS
+    ? `
     <div id="home-news-banner" class="home-news-banner">
       <img class="news-bg-img" src="${news.img}" alt="${news.title[lang]}" />
       <div class="news-scrim"></div>
@@ -880,6 +1281,19 @@ function renderGuide() {
         </div>
       </div>
     </div>
+    `
+    : "";
+
+  container.innerHTML = `
+    <div class="home-welcome-card">
+      <span class="home-welcome-accent" aria-hidden="true"></span>
+      <div class="home-welcome-text">
+        <h2 class="home-welcome-title">${t("home.welcomeTitle")}</h2>
+        <p class="home-welcome-subtitle">${t("home.welcomeSubtitle")}</p>
+      </div>
+    </div>
+
+    ${newsHtml}
 
     <div class="constellation-stage">
       <svg class="constellation-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -1208,6 +1622,9 @@ function renderProfessors() {
       }
     }
   };
+  if (state.activeTab === "professors") {
+    renderGestureGuide();
+  }
 }
 
 /* ============================================================================
@@ -1771,6 +2188,8 @@ function renderIndoorNav() {
     <div class="indoor-map-card">
       ${mapSvg}
 
+      <div id="map-v-status-pill" class="map-v-status-pill hidden" aria-live="polite"></div>
+
       <div class="indoor-floor-rail" aria-label="${en ? "Route floors" : "Plantas del recorrido"}">
         ${
           routeFloorsDesc.length > 1
@@ -1847,4 +2266,7 @@ function renderIndoorNav() {
       </button>
     </div>
   `;
+  if (state.activeTab === "indoor-nav") {
+    renderGestureGuide();
+  }
 }

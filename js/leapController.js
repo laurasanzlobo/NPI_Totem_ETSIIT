@@ -52,6 +52,7 @@ export class LeapController {
 
     this.lastVMapPos = null;
     this.lastOpenPalmPos = null;
+    this.lastReportedHold = null;
 
     this.connect();
   }
@@ -112,6 +113,7 @@ export class LeapController {
     if (frame.hands.length === 0) {
       this._hideCursor();
       this._resetHoldTimers();
+      this._emitGestureProgress(null, 0);
       this.lastVMapPos = null;
       this.lastOpenPalmPos = null;
       this.smoothX = null;
@@ -204,10 +206,18 @@ export class LeapController {
       this.lastOpenPalmPos = null;
       this.lastVMapPos = null;
       if (!this.palmHoldStart) this.palmHoldStart = now;
-      if (now - this.palmHoldStart > 450 && now - this.lastPalmAt > 1300) {
-        this.lastPalmAt = now;
-        this.palmHoldStart = 0;
-        this.callbacks.onGesture?.("palm");
+      const ratio = Math.min(1, (now - this.palmHoldStart) / 450);
+      if (now - this.lastPalmAt > 1300) {
+        if (now - this.palmHoldStart > 450) {
+          this.lastPalmAt = now;
+          this.palmHoldStart = 0;
+          this._emitGestureProgress(null, 0);
+          this.callbacks.onGesture?.("palm");
+        } else {
+          this._emitGestureProgress("palm", ratio);
+        }
+      } else {
+        this._emitGestureProgress(null, 0);
       }
       this._resetHover();
       return;
@@ -228,12 +238,17 @@ export class LeapController {
       this.lastVMapPos = null;
       if (!this.fistHoldStart) this.fistHoldStart = now;
       const ratio = Math.min(1, (now - this.fistHoldStart) / 500);
-      this._setRingProgress(ratio);
-      if (ratio >= 1 && now - this.lastFistAt > 1500) {
-        this.lastFistAt = now;
-        this.fistHoldStart = 0;
-        this._setRingProgress(0);
-        this.callbacks.onGesture?.("fist");
+      if (now - this.lastFistAt > 1500) {
+        if (ratio >= 1) {
+          this.lastFistAt = now;
+          this.fistHoldStart = 0;
+          this._emitGestureProgress(null, 0);
+          this.callbacks.onGesture?.("fist");
+        } else {
+          this._emitGestureProgress("fist", ratio);
+        }
+      } else {
+        this._emitGestureProgress(null, 0);
       }
       this._resetHover(false);
       return;
@@ -255,6 +270,7 @@ export class LeapController {
 
       if (this.callbacks.isMapActive?.()) {
         this._resetHover();
+        this._emitGestureProgress(null, 0);
         if (this.lastVMapPos) {
           const dx = palmPos[0] - this.lastVMapPos[0];
           const dy = palmPos[1] - this.lastVMapPos[1];
@@ -270,12 +286,17 @@ export class LeapController {
       this.lastVMapPos = null;
       if (!this.vGuideHoldStart) this.vGuideHoldStart = now;
       const ratio = Math.min(1, (now - this.vGuideHoldStart) / 500);
-      this._setRingProgress(ratio);
-      if (ratio >= 1 && now - this.lastVGuideAt > 1500) {
-        this.lastVGuideAt = now;
-        this.vGuideHoldStart = 0;
-        this._setRingProgress(0);
-        this.callbacks.onGesture?.("v-guide");
+      if (now - this.lastVGuideAt > 1500) {
+        if (ratio >= 1) {
+          this.lastVGuideAt = now;
+          this.vGuideHoldStart = 0;
+          this._emitGestureProgress(null, 0);
+          this.callbacks.onGesture?.("v-guide");
+        } else {
+          this._emitGestureProgress("v-guide", ratio);
+        }
+      } else {
+        this._emitGestureProgress(null, 0);
       }
       this._resetHover(false);
       return;
@@ -290,6 +311,7 @@ export class LeapController {
     if (extendedCount >= 4) {
       this._setCursorIcon("✥");
       this._resetHoldTimers();
+      this._emitGestureProgress(null, 0);
       this._resetHover();
 
       if (this.lastOpenPalmPos) {
@@ -322,6 +344,7 @@ export class LeapController {
 
     // 8. Puntero aéreo con dedo índice + Dwell Click (0.9 s)
     this._resetHoldTimers();
+    this._emitGestureProgress(null, 0);
     this._setCursorIcon("●");
 
     const clientX = rect.left + this.smoothX;
@@ -341,7 +364,6 @@ export class LeapController {
     } else if (this.currentHoverEl) {
       const elapsed = now - this.hoverStartTime;
       const progress = Math.min(1, Math.max(0, elapsed / this.dwellDurationMs));
-      this._setRingProgress(progress);
       this.currentHoverEl.style.setProperty("--dwell", progress.toFixed(3));
       if (progress >= 1) {
         this._triggerHoveredElement();
@@ -366,7 +388,20 @@ export class LeapController {
   _hideCursor() {
     if (this.cursorEl) this.cursorEl.classList.add("hidden");
     this._hideCursor2();
+    this._emitGestureProgress(null, 0);
     this._resetHover();
+  }
+
+  _emitGestureProgress(type, ratio) {
+    if (!type || ratio <= 0) {
+      if (this.lastReportedHold !== null) {
+        this.lastReportedHold = null;
+        this.callbacks.onGestureProgress?.({ type: null, ratio: 0 });
+      }
+      return;
+    }
+    this.lastReportedHold = type;
+    this.callbacks.onGestureProgress?.({ type, ratio });
   }
 
   _showCursor2(x, y, mode = "open") {
