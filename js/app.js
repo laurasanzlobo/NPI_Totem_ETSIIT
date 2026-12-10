@@ -22,7 +22,9 @@ import {
 
 const TAB_ORDER = ["home", "dining", "other-dining", "libraries", "other-libraries", "activities", "services", "professors", "indoor-nav"];
 const PROFS_PER_PAGE = 6;
-const IDLE_TIMEOUT_MS = 90_000;
+const IDLE_TIMEOUT_MS = 35_000;
+const IDLE_WARNING_MS = 15_000;
+const IDLE_RING_CIRCUMFERENCE = 2 * Math.PI * 23;
 const DWELL_DURATION_MS = 900;
 const SHOW_HOME_NEWS = false;
 
@@ -92,10 +94,10 @@ const ICON_ROUTE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" 
 
 const GESTURE_SVGS = {
   point: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M21 24V10.5a2.8 2.8 0 0 1 5.6 0V22"/>
-    <path d="M26.6 21.5a2.7 2.7 0 0 1 5.4 0V25"/>
-    <path d="M32 23.5a2.6 2.6 0 0 1 5.2 0v6.5a11 11 0 0 1-11 11h-3.6c-3.8 0-6.8-1.6-9.1-4.3l-4.2-5.1a2.6 2.6 0 0 1 3.8-3.5l4.9 3.7V24"/>
-    <circle cx="23.8" cy="6.2" r="2.2" fill="currentColor" stroke="none"/>
+    <path d="M16 26V11a2.8 2.8 0 0 1 5.6 0v14"/>
+    <path d="M21.6 22.5a2.7 2.7 0 0 1 5.4 0v4.5"/>
+    <path d="M27 23.5a2.7 2.7 0 0 1 5.4 0v4.5"/>
+    <path d="M32.4 25.5a2.5 2.5 0 0 1 5 0v5a10.5 10.5 0 0 1-10.5 10.5h-1.8A10.1 10.1 0 0 1 16 31v-5"/>
   </svg>`,
   open: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M16 25V12.5a2.4 2.4 0 0 1 4.8 0V22"/>
@@ -109,7 +111,7 @@ const GESTURE_SVGS = {
     <path d="M28.9 24a2.6 2.6 0 0 1 4.9 1.1v1.4"/>
     <path d="M33.8 26.5a2.5 2.5 0 0 1 4.4 1.6v2.9a10.8 10.8 0 0 1-10.8 10.8h-4.2c-3.7 0-6.7-1.7-8.7-4.7l-3.3-4.9a2.5 2.5 0 0 1 3.9-3.1l3.7 3.1V24.5"/>
   </svg>`,
-  fist: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  fist: `<svg viewBox="7.25 10.4 34 34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <rect x="13" y="15" width="5.5" height="10.5" rx="2.7"/>
     <rect x="18.5" y="13.5" width="5.8" height="12" rx="2.8"/>
     <rect x="24.3" y="14" width="5.8" height="11.5" rx="2.8"/>
@@ -186,6 +188,8 @@ const state = {
 
 let coverViewer3D = null;
 let idleTimer = null;
+let idleCountdownRaf = null;
+let idleWarningDeadline = 0;
 let newsTimer = null;
 let mapControlHideTimer = null;
 let cursorPulseTimer = null;
@@ -342,6 +346,7 @@ function hideCover() {
 function showCover() {
   state.isCoverVisible = true;
   coverWakeBlockedUntil = performance.now() + 3000;
+  hideIdleWarning();
   resetGestureFeedback();
   closeHelpModal();
   closeQrModal();
@@ -351,10 +356,67 @@ function showCover() {
   clearTimeout(idleTimer);
 }
 
+function hideIdleWarning() {
+  if (idleCountdownRaf) {
+    cancelAnimationFrame(idleCountdownRaf);
+    idleCountdownRaf = null;
+  }
+  const toast = document.getElementById("idle-warning-toast");
+  if (toast) {
+    toast.classList.add("hidden");
+    toast.classList.remove("is-urgent");
+  }
+}
+
+function startIdleWarning() {
+  if (state.isCoverVisible) return;
+  const toast = document.getElementById("idle-warning-toast");
+  const ring = document.getElementById("idle-ring-progress");
+  const secEl = document.getElementById("idle-warning-seconds");
+  if (!toast || !ring || !secEl) {
+    showCover();
+    return;
+  }
+
+  ring.style.strokeDasharray = `${IDLE_RING_CIRCUMFERENCE}`;
+  ring.style.strokeDashoffset = "0";
+  secEl.textContent = String(Math.ceil(IDLE_WARNING_MS / 1000));
+  toast.classList.remove("hidden", "is-urgent");
+
+  idleWarningDeadline = performance.now() + IDLE_WARNING_MS;
+
+  const tick = (now) => {
+    if (state.isCoverVisible) {
+      hideIdleWarning();
+      return;
+    }
+    const remainingMs = Math.max(0, idleWarningDeadline - now);
+    const fraction = remainingMs / IDLE_WARNING_MS;
+    ring.style.strokeDashoffset = String(IDLE_RING_CIRCUMFERENCE * (1 - fraction));
+
+    const secs = Math.max(1, Math.ceil(remainingMs / 1000));
+    if (secEl.textContent !== String(secs)) {
+      secEl.textContent = String(secs);
+    }
+    toast.classList.toggle("is-urgent", remainingMs <= 5000);
+
+    if (remainingMs <= 0) {
+      hideIdleWarning();
+      showCover();
+      return;
+    }
+    idleCountdownRaf = requestAnimationFrame(tick);
+  };
+
+  idleCountdownRaf = requestAnimationFrame(tick);
+}
+
 function resetIdleTimer() {
   clearTimeout(idleTimer);
+  hideIdleWarning();
   if (!state.isCoverVisible) {
-    idleTimer = setTimeout(() => showCover(), IDLE_TIMEOUT_MS);
+    const delayUntilWarning = Math.max(0, IDLE_TIMEOUT_MS - IDLE_WARNING_MS);
+    idleTimer = setTimeout(() => startIdleWarning(), delayUntilWarning);
   }
 }
 
@@ -866,7 +928,7 @@ function bindGlobalEvents() {
           const dayPart = formatActivityDayWithDate(item, rawDayPart, en);
           renderQrModal({
             title: item.title[lang],
-            qrSize: 96,
+            qrSize: 160,
             extraHtml: `
               <div class="event-pass-cards">
                 <div class="event-pass-box">
@@ -1047,6 +1109,97 @@ function getContextualGestureCards() {
   ];
 }
 
+function getGeneralGestureCards() {
+  return [
+    { icon: "point", nameKey: "help.name.point", actionKey: "help.act.genPoint", hintKey: "help.hint.dwell" },
+    { icon: "open", nameKey: "help.name.open", actionKey: "help.act.genOpen", hintKey: "help.hint.genOpen" },
+    { icon: "v", nameKey: "help.name.v", actionKey: "help.act.genV", hintKey: "help.hint.genV" },
+    { icon: "fist", nameKey: "help.name.fist", actionKey: "help.act.genFist", hintKey: "help.hint.hold05" },
+    { icon: "horns", nameKey: "help.name.horns", actionKey: "help.act.genHorns", hintKey: "help.hint.hold05" },
+  ];
+}
+
+function getActiveBarGestures() {
+  const tab = state.activeTab;
+
+  if (tab === "home") {
+    const items = [{ icon: "point", labelKey: "gestures.short.select" }];
+    if (SHOW_HOME_NEWS) items.push({ icon: "open", labelKey: "gestures.short.scrollH" });
+    return items;
+  }
+
+  if (tab === "dining") {
+    return [
+      { icon: "point", labelKey: "gestures.short.select" },
+      { icon: "open", labelKey: "gestures.short.scrollH" },
+      { icon: "v", labelKey: "gestures.short.directions" },
+      { icon: "fist", labelKey: "gestures.short.qr" },
+      { icon: "horns", labelKey: "gestures.back" },
+    ];
+  }
+
+  if (tab === "other-dining" || tab === "other-libraries") {
+    return [{ icon: "horns", labelKey: "gestures.back" }];
+  }
+
+  if (tab === "libraries") {
+    return [
+      { icon: "point", labelKey: "gestures.short.select" },
+      { icon: "v", labelKey: "gestures.short.directions" },
+      { icon: "horns", labelKey: "gestures.back" },
+    ];
+  }
+
+  if (tab === "activities") {
+    return [
+      { icon: "point", labelKey: "gestures.short.select" },
+      { icon: "open", labelKey: "gestures.short.scrollV" },
+      { icon: "horns", labelKey: "gestures.back" },
+    ];
+  }
+
+  if (tab === "services") {
+    return [
+      { icon: "point", labelKey: "gestures.short.select" },
+      { icon: "horns", labelKey: "gestures.back" },
+    ];
+  }
+
+  if (tab === "professors") {
+    if (state.selectedProfessorId) {
+      return [
+        { icon: "point", labelKey: "gestures.short.select" },
+        { icon: "v", labelKey: "gestures.short.directions" },
+        { icon: "fist", labelKey: "gestures.short.email" },
+        { icon: "horns", labelKey: "gestures.back" },
+      ];
+    }
+    return [
+      { icon: "point", labelKey: "gestures.short.select" },
+      { icon: "open", labelKey: "gestures.short.scrollV" },
+      { icon: "horns", labelKey: "gestures.back" },
+    ];
+  }
+
+  if (tab === "indoor-nav") {
+    const items = [{ icon: "point", labelKey: "gestures.short.select" }];
+    const floorsCount = state.indoorNav.route?.plantas?.length || 0;
+    if (floorsCount > 1) items.push({ icon: "open", labelKey: "gestures.short.scrollV" });
+    items.push({ icon: "v", labelKey: "gestures.short.map" });
+    items.push({ icon: "fist", labelKey: "gestures.short.qr" });
+    items.push({
+      icon: "horns",
+      labelKey: state.indoorNav.showSteps ? "gestures.backCloseSteps" : "gestures.back",
+    });
+    return items;
+  }
+
+  return [
+    { icon: "point", labelKey: "gestures.short.select" },
+    { icon: "horns", labelKey: "gestures.back" },
+  ];
+}
+
 function renderGestureGuide() {
   const bar = document.getElementById("gesture-guide-bar");
   const helpBtn = document.getElementById("btn-gesture-help");
@@ -1057,24 +1210,20 @@ function renderGestureGuide() {
   if (!bar) return;
 
   bar.setAttribute("aria-label", t("gestures.barLabel"));
-  const backKey = getContextualBackKey();
-  const backHtml = backKey
-    ? `
-      <span class="gesture-bar-sep" aria-hidden="true"></span>
-      <span class="gesture-hint-item is-back">
-        <span class="gesture-hint-svg" aria-hidden="true">${GESTURE_SVGS.horns}</span>
-        <span class="gesture-hint-label">${t(backKey)}</span>
-      </span>
-    `
-    : "";
-
+  const items = getActiveBarGestures();
   bar.innerHTML = `
-    <div class="gesture-bar-hints">
-      <span class="gesture-hint-item is-select">
-        <span class="gesture-hint-svg" aria-hidden="true">${GESTURE_SVGS.point}</span>
-        <span class="gesture-hint-label">${t("gestures.barSelect")}</span>
-      </span>
-      ${backHtml}
+    <div class="gesture-bar-hints ${items.length >= 4 ? "is-dense" : ""}">
+      ${items
+        .map(
+          (item, idx) => `
+        ${idx > 0 ? '<span class="gesture-bar-sep" aria-hidden="true"></span>' : ""}
+        <span class="gesture-hint-item">
+          <span class="gesture-hint-svg" aria-hidden="true">${GESTURE_SVGS[item.icon] || ""}</span>
+          <span class="gesture-hint-label">${t(item.labelKey)}</span>
+        </span>
+      `
+        )
+        .join("")}
     </div>
   `;
 }
@@ -1098,10 +1247,10 @@ function renderHelpModalContent() {
   if (!gridEl) return;
 
   if (ctxEl) {
-    ctxEl.textContent = t(getHelpContextKey());
+    ctxEl.textContent = t("help.ctx.general");
   }
 
-  const cards = getContextualGestureCards();
+  const cards = getGeneralGestureCards();
   gridEl.classList.toggle("is-single", cards.length === 1);
   gridEl.classList.toggle("is-odd-many", cards.length >= 3 && cards.length % 2 === 1);
   gridEl.innerHTML = cards
@@ -1114,7 +1263,6 @@ function renderHelpModalContent() {
         <div class="gesture-card-body">
           <strong class="gesture-card-name">${t(c.nameKey)}</strong>
           <span class="gesture-card-action">${t(c.actionKey)}</span>
-          ${c.hintKey ? `<span class="gesture-card-hint">${t(c.hintKey)}</span>` : ""}
         </div>
       </article>
     `
@@ -1300,7 +1448,22 @@ function renderGuide() {
 
   container.innerHTML = `
     <div class="home-welcome-card">
-      <span class="home-welcome-accent" aria-hidden="true"></span>
+      <span class="home-welcome-wave" aria-hidden="true">
+        <svg viewBox="0 0 80 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <g class="wave-motion-left">
+            <path d="M18.5 16.5C15 20.5 14 25.5 15 30.5" stroke="#A6192E" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M13 14.5C9 20 8 26.5 9.5 33" stroke="#A6192E" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+          </g>
+          <g class="wave-motion-right">
+            <path d="M57 16.5C60.5 20.5 61.5 25.5 60.5 30.5" stroke="#A6192E" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M62.5 14.5C66.5 20 67.5 26.5 66 33" stroke="#A6192E" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+          </g>
+          <g class="wave-hand-body">
+            <path d="M27 36V18a3 3 0 0 1 6 0v13V13a3.1 3.1 0 0 1 6.2 0v17V15.5a3 3 0 0 1 6 0v16V22a2.9 2.9 0 0 1 5.8 0v20c0 10-6.5 16-14 16-6.5 0-11-3-13.5-7.5l-5.5-9a3.1 3.1 0 0 1 5.1-3.5L27 42.5Z" fill="#FFDFB8" stroke="#A6192E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M29.5 39.5c3.8-1.4 10.2-1.4 14.5 0.5" stroke="#A6192E" stroke-width="1.8" stroke-linecap="round" opacity="0.35"/>
+          </g>
+        </svg>
+      </span>
       <div class="home-welcome-text">
         <h2 class="home-welcome-title">${t("home.welcomeTitle")}</h2>
         <p class="home-welcome-subtitle">${t("home.welcomeSubtitle")}</p>
@@ -1570,7 +1733,7 @@ function renderProfessors() {
                     data-title="${selected.nombre} (${(selected.despacho || "ETSIIT").replaceAll("_", " ")})">
               <div class="prof-detail-action-head">
                 <span class="prof-detail-label">${en ? "OFFICE" : "DESPACHO"}</span>
-                <span class="prof-detail-action-pill">${ICON_ROUTE} ${en ? "Directions" : "Cómo llegar"}</span>
+                <span class="prof-detail-action-pill" aria-label="${en ? "Directions" : "Cómo llegar"}"><span class="prof-gesture-icon" aria-hidden="true">${GESTURE_SVGS.v}</span></span>
               </div>
               <strong>${(selected.despacho || "ETSIIT").replaceAll("_", " ")}</strong>
             </button>
@@ -1581,7 +1744,7 @@ function renderProfessors() {
                     data-email="${selected.email}">
               <div class="prof-detail-action-head">
                 <span class="prof-detail-label">EMAIL</span>
-                <span class="prof-detail-action-pill">${ICON_QR} ${en ? "Send email" : "Enviar correo"}</span>
+                <span class="prof-detail-action-pill" aria-label="${en ? "Send email" : "Enviar correo"}"><span class="prof-gesture-icon" aria-hidden="true">${GESTURE_SVGS.fist}</span></span>
               </div>
               <strong class="prof-detail-email">${selected.email}</strong>
             </button>
@@ -2276,7 +2439,7 @@ function renderIndoorNav() {
           <span class="indoor-qr-cta-icon" aria-hidden="true">${ICON_QR}</span>
           <span class="indoor-qr-cta-title">${en ? "Route to phone" : "Ruta al móvil"}</span>
         </div>
-        <span class="indoor-qr-cta-badge">QR</span>
+        <span class="indoor-qr-cta-badge" aria-hidden="true">${GESTURE_SVGS.fist}</span>
       </button>
     </div>
   `;

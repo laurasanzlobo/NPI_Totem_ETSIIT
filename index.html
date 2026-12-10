@@ -157,6 +157,24 @@
       </main>
 
       <!-- =========================================================
+           AVISO FLOTANTE DE INACTIVIDAD CON CUENTA ATRÁS CIRCULAR
+      ========================================================== -->
+      <div id="idle-warning-toast" class="idle-warning-toast hidden" role="status" aria-live="polite">
+        <div class="idle-ring-wrap" aria-hidden="true">
+          <svg class="idle-ring-svg" viewBox="0 0 56 56">
+            <circle class="idle-ring-track" cx="28" cy="28" r="23"></circle>
+            <circle id="idle-ring-progress" class="idle-ring-progress" cx="28" cy="28" r="23"></circle>
+          </svg>
+          <span id="idle-warning-seconds" class="idle-ring-seconds">15</span>
+        </div>
+        <div class="idle-warning-copy">
+          <strong class="idle-warning-title" data-i18n="idle.title">¿Sigues ahí?</strong>
+          <span class="idle-warning-sub" data-i18n="idle.subtitle">Volviendo a la portada…</span>
+          <span class="idle-warning-hint" data-i18n="idle.hint">Mueve la mano para continuar</span>
+        </div>
+      </div>
+
+      <!-- =========================================================
            BARRA DE AYUDA BÁSICA PERMANENTE + BOTÓN DE AYUDA
       ========================================================== -->
       <footer id="gesture-guide-bar" class="gesture-guide-bar" aria-live="polite" aria-label="Ayuda básica de gestos"></footer>
@@ -172,9 +190,8 @@
             <p id="help-modal-context" class="help-modal-context"></p>
           </div>
           <div id="gesture-help-cards" class="gesture-help-cards"></div>
-          <p class="help-modal-footer-hint" data-i18n="help.closeHint">También puedes mantener los cuernos para cerrar</p>
           <button id="btn-close-help" class="action-btn action-btn-full gesture-target" data-action="close-help" data-i18n="help.close">
-            Cerrar ayuda
+            Cerrar
           </button>
         </div>
       </div>
