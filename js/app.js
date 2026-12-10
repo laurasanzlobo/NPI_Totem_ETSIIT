@@ -362,7 +362,7 @@ function hideIdleWarning() {
     idleCountdownRaf = null;
   }
   const toast = document.getElementById("idle-warning-toast");
-  if (toast) {
+  if (toast && !toast.classList.contains("hidden")) {
     toast.classList.add("hidden");
     toast.classList.remove("is-urgent");
   }
@@ -678,6 +678,14 @@ function handleGesturePinch({ dx, dy, dz }) {
 }
 
 function bindGlobalEvents() {
+  const onUserActivity = () => {
+    if (!state.isCoverVisible) resetIdleTimer();
+  };
+  document.addEventListener("pointermove", onUserActivity, { passive: true });
+  document.addEventListener("pointerdown", onUserActivity, { passive: true });
+  document.addEventListener("wheel", onUserActivity, { passive: true });
+  document.addEventListener("keydown", onUserActivity);
+
   document.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-action]");
     if (!btn || btn.disabled) return;
