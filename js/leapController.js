@@ -13,6 +13,14 @@
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 26;
 
+const CURSOR_HAND_SRCS = {
+  point: "assets/cursors/hand_point.png",
+  open: "assets/cursors/hand_open.png",
+  fist: "assets/cursors/hand_fist.png",
+  horns: "assets/cursors/hand_horns.png",
+  v: "assets/cursors/hand_v.png",
+};
+
 export class LeapController {
   constructor(totemFrameEl, callbacks = {}) {
     this.frameEl = totemFrameEl;
@@ -28,9 +36,11 @@ export class LeapController {
     this.cursorHandImgEl = document.getElementById("cursor-hand-img");
     this.currentCursorHand = "point";
 
-    this.cursorEl2 = document.getElementById("air-cursor-2");
-    this.cursorHandImgEl2 = document.getElementById("cursor-hand-img-2");
-    this.currentCursorHand2 = "open";
+    // Precargar las 5 poses del cursor estilo Wii para cambios instantáneos
+    Object.values(CURSOR_HAND_SRCS).forEach((src) => {
+      const img = new Image();
+      img.src = src;
+    });
 
     this.currentHoverEl = null;
     this.hoverStartTime = 0;
@@ -135,26 +145,6 @@ export class LeapController {
       this.primaryHandId = hand.id;
     }
 
-    // Mostrar segundo cursor rojo solo si hay una segunda mano real (alta confianza y separada >80 mm)
-    const otherHand = validHands.find((h) => h.id !== hand.id && (h.confidence ?? 1) >= 0.8);
-    if (otherHand) {
-      const pMain = hand.stabilizedPalmPosition || hand.palmPosition;
-      const pOther = otherHand.stabilizedPalmPosition || otherHand.palmPosition;
-      const distHands =
-        pMain && pOther
-          ? Math.hypot(pMain[0] - pOther[0], pMain[1] - pOther[1], pMain[2] - pOther[2])
-          : 0;
-      if (pOther && distHands > 80) {
-        const rect = this.frameEl.getBoundingClientRect();
-        const lx = Math.max(0, Math.min(1, (pOther[0] + 175) / 350)) * rect.width;
-        const ly = Math.max(0, Math.min(1, 1 - (pOther[1] - 85) / 270)) * rect.height;
-        this._showCursor2(lx, ly, "open");
-      } else {
-        this._hideCursor2();
-      }
-    } else {
-      this._hideCursor2();
-    }
     const pointables = (frame.pointables || []).filter((p) => p.handId === hand.id);
     const thumb = pointables.find((p) => p.type === 0);
     const index = pointables.find((p) => p.type === 1);
@@ -213,7 +203,7 @@ export class LeapController {
       !ring?.extended;
 
     if (isHorns) {
-      this._setCursorIcon("●");
+      this._setCursorIcon("🤘");
       this._resetHoldTimers("palm");
       this.lastOpenPalmPos = null;
       this.lastVMapPos = null;
@@ -232,7 +222,7 @@ export class LeapController {
           this._emitGestureProgress("palm", ratio);
         }
       }
-      this._resetHover();
+      this._resetHover(false);
       return;
     }
 
@@ -416,7 +406,6 @@ export class LeapController {
 
   _hideCursor() {
     if (this.cursorEl) this.cursorEl.classList.add("hidden");
-    this._hideCursor2();
     this._emitGestureProgress(null, 0);
     this._resetHover();
   }
@@ -433,34 +422,20 @@ export class LeapController {
     this.callbacks.onGestureProgress?.({ type, ratio });
   }
 
-  _showCursor2(x, y, mode = "open") {
-    if (!this.cursorEl2) return;
-    if (this.cursorHandImgEl2 && this.currentCursorHand2 !== mode) {
-      this.currentCursorHand2 = mode;
-      this.cursorHandImgEl2.src =
-        mode === "open"
-          ? "assets/cursors/hand2_open.png"
-          : "assets/cursors/hand2_point.png";
-    }
-    this.cursorEl2.classList.toggle("is-open", mode === "open");
-    this.cursorEl2.classList.remove("hidden");
-    this.cursorEl2.style.left = `${x}px`;
-    this.cursorEl2.style.top = `${y}px`;
-  }
-
-  _hideCursor2() {
-    if (this.cursorEl2) this.cursorEl2.classList.add("hidden");
-  }
-
   _setCursorIcon(icon) {
-    const useOpenHand = icon === "✥" || icon === "✋" || icon === "⤢";
-    const nextHand = useOpenHand ? "open" : "point";
+    let nextHand = "point";
+    if (icon === "✥" || icon === "✋" || icon === "⤢") {
+      nextHand = "open";
+    } else if (icon === "◆") {
+      nextHand = "fist";
+    } else if (icon === "🤘") {
+      nextHand = "horns";
+    } else if (icon === "✌") {
+      nextHand = "v";
+    }
     if (this.cursorHandImgEl && this.currentCursorHand !== nextHand) {
       this.currentCursorHand = nextHand;
-      this.cursorHandImgEl.src =
-        nextHand === "open"
-          ? "assets/cursors/hand_open.png"
-          : "assets/cursors/hand_point.png";
+      this.cursorHandImgEl.src = CURSOR_HAND_SRCS[nextHand] || CURSOR_HAND_SRCS.point;
       this.cursorEl?.classList.toggle("is-open", nextHand === "open");
     }
   }

@@ -194,6 +194,7 @@ let newsTimer = null;
 let mapControlHideTimer = null;
 let cursorPulseTimer = null;
 let coverWakeBlockedUntil = 0;
+let swipeScrollLockUntil = 0;
 
 const CURSOR_RING_CIRCUMFERENCE = 2 * Math.PI * 28;
 
@@ -595,10 +596,19 @@ function handleGestureEvent(gestureType) {
     const stepDir = gestureType === "swipe-up" ? 1 : -1;
     if (state.activeTab === "professors" && !state.selectedProfessorId) {
       const vp = document.getElementById("professors-grid");
-      if (vp) vp.scrollBy({ top: stepDir * vp.clientHeight, behavior: "smooth" });
+      const totalPages = Math.max(1, Math.ceil(getFilteredProfessors().length / PROFS_PER_PAGE));
+      const nextPage = Math.max(0, Math.min(totalPages - 1, state.profPage + stepDir));
+      if (vp && nextPage !== state.profPage) {
+        state.profPage = nextPage;
+        swipeScrollLockUntil = performance.now() + 550;
+        vp.scrollTo({ top: nextPage * vp.clientHeight, behavior: "smooth" });
+      }
     } else if (state.activeTab === "activities") {
       const act = document.getElementById("activities-content");
-      if (act) act.scrollBy({ top: stepDir * act.clientHeight * 0.85, behavior: "smooth" });
+      if (act) {
+        swipeScrollLockUntil = performance.now() + 550;
+        act.scrollBy({ top: stepDir * act.clientHeight * 0.85, behavior: "smooth" });
+      }
     } else if (state.activeTab === "indoor-nav" && state.indoorNav.route) {
       const rank = { PSS: -1, PB: 0, P1: 1, P2: 2, P3: 3, P4: 4 };
       const floorsAsc = [...(state.indoorNav.route.plantas || ["PB"])].sort(
@@ -646,12 +656,10 @@ function handleMapVControl({ dx, dy, dz }) {
 function handleGestureScroll({ dy, dz = 0 }) {
   resetIdleTimer();
   if (state.isCoverVisible || isQrModalOpen() || isHelpModalOpen()) return;
+  if (performance.now() < swipeScrollLockUntil) return;
   const axisDelta = Math.abs(dy) >= Math.abs(dz) ? -dy : dz;
   const deltaPx = axisDelta * 4.2;
-  if (state.activeTab === "professors" && !state.selectedProfessorId) {
-    const vp = document.getElementById("professors-grid");
-    if (vp) vp.scrollTop += deltaPx;
-  } else if (state.activeTab === "activities") {
+  if (state.activeTab === "activities") {
     const act = document.getElementById("activities-content");
     if (act) act.scrollTop += deltaPx;
   }
