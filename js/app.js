@@ -1200,18 +1200,23 @@ function getActiveBarGestures() {
       { icon: "open", labelKey: "gestures.short.scrollH" },
       { icon: "v", labelKey: "gestures.short.directions" },
       { icon: "fist", labelKey: "gestures.short.qr" },
+      { icon: "call", labelKey: "gestures.short.voice" },
       { icon: "horns", labelKey: "gestures.back" },
     ];
   }
 
   if (tab === "other-dining" || tab === "other-libraries") {
-    return [{ icon: "horns", labelKey: "gestures.back" }];
+    return [
+      { icon: "call", labelKey: "gestures.short.voice" },
+      { icon: "horns", labelKey: "gestures.back" },
+    ];
   }
 
   if (tab === "libraries") {
     return [
       { icon: "point", labelKey: "gestures.short.select" },
       { icon: "v", labelKey: "gestures.short.directions" },
+      { icon: "call", labelKey: "gestures.short.voice" },
       { icon: "horns", labelKey: "gestures.back" },
     ];
   }
@@ -1220,6 +1225,7 @@ function getActiveBarGestures() {
     return [
       { icon: "point", labelKey: "gestures.short.select" },
       { icon: "open", labelKey: "gestures.short.scrollV" },
+      { icon: "call", labelKey: "gestures.short.voice" },
       { icon: "horns", labelKey: "gestures.back" },
     ];
   }
@@ -1227,6 +1233,7 @@ function getActiveBarGestures() {
   if (tab === "services") {
     return [
       { icon: "point", labelKey: "gestures.short.select" },
+      { icon: "call", labelKey: "gestures.short.voice" },
       { icon: "horns", labelKey: "gestures.back" },
     ];
   }
@@ -1237,12 +1244,14 @@ function getActiveBarGestures() {
         { icon: "point", labelKey: "gestures.short.select" },
         { icon: "v", labelKey: "gestures.short.directions" },
         { icon: "fist", labelKey: "gestures.short.email" },
+        { icon: "call", labelKey: "gestures.short.voice" },
         { icon: "horns", labelKey: "gestures.back" },
       ];
     }
     return [
       { icon: "point", labelKey: "gestures.short.select" },
       { icon: "open", labelKey: "gestures.short.scrollV" },
+      { icon: "call", labelKey: "gestures.short.voice" },
       { icon: "horns", labelKey: "gestures.back" },
     ];
   }
@@ -1253,6 +1262,7 @@ function getActiveBarGestures() {
     if (floorsCount > 1) items.push({ icon: "open", labelKey: "gestures.short.scrollV" });
     items.push({ icon: "v", labelKey: "gestures.short.map" });
     items.push({ icon: "fist", labelKey: "gestures.short.qr" });
+    items.push({ icon: "call", labelKey: "gestures.short.voice" });
     items.push({
       icon: "horns",
       labelKey: state.indoorNav.showSteps ? "gestures.backCloseSteps" : "gestures.back",
@@ -1262,6 +1272,7 @@ function getActiveBarGestures() {
 
   return [
     { icon: "point", labelKey: "gestures.short.select" },
+    { icon: "call", labelKey: "gestures.short.voice" },
     { icon: "horns", labelKey: "gestures.back" },
   ];
 }
