@@ -16,16 +16,16 @@ function getGrassTexture() {
   canvas.height = size;
   const ctx = canvas.getContext("2d");
 
-  // Base verde césped natural
-  ctx.fillStyle = "#4d7c3f";
+  // Base verde césped natural soleado
+  ctx.fillStyle = "#5f9849";
   ctx.fillRect(0, 0, size, size);
 
   // Manchas orgánicas suaves para evitar repetición uniforme
   const patches = [
-    "rgba(60, 102, 48, 0.28)",
-    "rgba(96, 144, 72, 0.24)",
-    "rgba(70, 114, 54, 0.26)",
-    "rgba(112, 152, 82, 0.16)",
+    "rgba(74, 126, 56, 0.26)",
+    "rgba(116, 170, 86, 0.24)",
+    "rgba(88, 140, 66, 0.24)",
+    "rgba(134, 182, 98, 0.18)",
   ];
   let seed = 1337;
   const rand = () => {
@@ -129,7 +129,8 @@ export class EtsiitViewer3D {
       cameraYaw: 1.15,
       lookAtY: 0.14,
       cinematicFloat: false,
-      backgroundColor: 0x0f172a,
+      backgroundColor: 0x7bc3f5,
+      fogColor: 0x9ad3fa,
       modelColor: 0xe2e8f0,
       edgeColor: 0x334155,
       paused: false,
@@ -168,8 +169,25 @@ export class EtsiitViewer3D {
     const height = this.container.clientHeight || 360;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(this.options.backgroundColor);
-    this.scene.fog = new THREE.Fog(this.options.backgroundColor, 5.2, 16.5);
+
+    // Cielo azul natural con degradado suave hacia el horizonte
+    const skyCanvas = document.createElement("canvas");
+    skyCanvas.width = 4;
+    skyCanvas.height = 256;
+    const skyCtx = skyCanvas.getContext("2d");
+    const skyGrad = skyCtx.createLinearGradient(0, 0, 0, 256);
+    skyGrad.addColorStop(0.0, "#3b9ae8");
+    skyGrad.addColorStop(0.45, "#78c2f7");
+    skyGrad.addColorStop(0.78, "#bce2ff");
+    skyGrad.addColorStop(1.0, "#dff2ff");
+    skyCtx.fillStyle = skyGrad;
+    skyCtx.fillRect(0, 0, 4, 256);
+    const skyTex = new THREE.CanvasTexture(skyCanvas);
+    skyTex.colorSpace = THREE.SRGBColorSpace;
+    this.scene.background = skyTex;
+
+    const fogHex = this.options.fogColor ?? 0x9ad3fa;
+    this.scene.fog = new THREE.Fog(fogHex, 15.0, 40.0);
 
     this.camera = new THREE.PerspectiveCamera(42, width / height, 0.05, 80);
 
@@ -179,13 +197,15 @@ export class EtsiitViewer3D {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
     this.container.appendChild(this.renderer.domElement);
 
-    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x3b5c33, 1.25);
+    const hemi = new THREE.HemisphereLight(0xe6f4ff, 0x6ba055, 1.75);
     this.scene.add(hemi);
 
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
-    dirLight.position.set(3.5, 5.8, 3.2);
+    const dirLight = new THREE.DirectionalLight(0xfffdf5, 1.95);
+    dirLight.position.set(3.5, 6.2, 3.4);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 1024;
     dirLight.shadow.mapSize.height = 1024;
@@ -197,8 +217,8 @@ export class EtsiitViewer3D {
     dirLight.shadow.camera.bottom = -4;
     this.scene.add(dirLight);
 
-    const accentLight = new THREE.DirectionalLight(0xe2e8f0, 0.5);
-    accentLight.position.set(-4, 2.2, -3);
+    const accentLight = new THREE.DirectionalLight(0xdbeafe, 0.9);
+    accentLight.position.set(-4, 2.8, -3);
     this.scene.add(accentLight);
 
     // Suelo extenso y continuo de césped (se funde suavemente con el horizonte)

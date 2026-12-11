@@ -158,9 +158,9 @@ export const WEEKLY_MENUS = [
 ];
 
 export const OTHER_DINING_HALLS = [
-  { name: "Cartuja", dist: "22 min", transit: "14 min", car: "7 min" },
-  { name: "Fuentenueva", dist: "26 min", transit: "20 min", car: "12 min" },
-  { name: "PTS", dist: "1 h 10 min", transit: "38 min", car: "16 min" },
+  { name: "Cartuja", campus: "Campus de Cartuja", img: "assets/dining/cartuja.jpg", dist: "22 min", transit: "14 min", car: "7 min" },
+  { name: "Fuentenueva", campus: "Campus Fuentenueva", img: "assets/dining/fuentenueva.jpg", dist: "26 min", transit: "20 min", car: "12 min" },
+  { name: "PTS", campus: "Parque Tecnológico de la Salud", img: "assets/dining/pts.jpg", dist: "1 h 10 min", transit: "38 min", car: "16 min" },
 ];
 
 export const LIBRARIES_DATA = {
@@ -239,6 +239,7 @@ export const CLUBS_DATA = [
     title: { es: "LibreLab UGR · Taller Linux & Git", en: "LibreLab UGR · Linux & Git Workshop" },
     schedule: { es: "Hoy · 17:30 – 19:30", en: "Today · 17:30 – 19:30" },
     location: "Aula 1.6 (Planta 1)",
+    guideQuery: "A_16",
     desc: {
       es: "Sesión abierta de software libre, personalización de Linux y proyectos colaborativos.",
       en: "Open free-software session, Linux customization, and collaborative projects.",
@@ -250,6 +251,7 @@ export const CLUBS_DATA = [
     title: { es: "Club de Juegos de Mesa y Rol", en: "Board Games & RPG Club" },
     schedule: { es: "Hoy · 18:00 – 20:30", en: "Today · 18:00 – 20:30" },
     location: "Sala de Usos Múltiples (PB)",
+    guideQuery: "Vestibulo",
     desc: {
       es: "Partidas abiertas de Catan, Carcassonne y one-shot de rol para nuevos miembros.",
       en: "Open games of Catan, Carcassonne, and beginner-friendly RPG one-shots.",
@@ -261,6 +263,7 @@ export const CLUBS_DATA = [
     title: { es: "Club de Robótica ETSIIT", en: "ETSIIT Robotics Club" },
     schedule: { es: "Mañana · 16:30 – 18:30", en: "Tomorrow · 16:30 – 18:30" },
     location: "Laboratorio 2.4 (Planta 2)",
+    guideQuery: "L_24",
     desc: {
       es: "Prototipado con Arduino, sensores de distancia y preparación de robots velocistas.",
       en: "Arduino prototyping, distance sensors, and line-follower robot prep.",
@@ -272,6 +275,7 @@ export const CLUBS_DATA = [
     title: { es: "Club de Crochet y Manualidades", en: "Crochet & Crafts Club" },
     schedule: { es: "Mañana · 18:00 – 20:00", en: "Tomorrow · 18:00 – 20:00" },
     location: "Delegación de Estudiantes (PB)",
+    guideQuery: "Delegacion_Estudiantes",
     desc: {
       es: "Espacio relajado entre clases para tejer, desconectar y compartir patrones.",
       en: "Relaxed space between lectures to crochet, unwind, and share patterns.",
@@ -283,6 +287,7 @@ export const CLUBS_DATA = [
     title: { es: "Charla: Ciberseguridad & CTF", en: "Talk: Cybersecurity & CTF" },
     schedule: { es: "Viernes · 11:30 – 13:30", en: "Friday · 11:30 – 13:30" },
     location: "Salón de Actos (PB)",
+    guideQuery: "Salon_Actos_PSS",
     desc: {
       es: "Introducción práctica a retos Capture The Flag, pentesting web y seguridad en redes.",
       en: "Hands-on introduction to Capture The Flag challenges, web pentesting and network security.",
@@ -294,6 +299,7 @@ export const CLUBS_DATA = [
     title: { es: "Entrenamiento Programación Competitiva", en: "Competitive Programming Training" },
     schedule: { es: "Viernes · 17:00 – 19:00", en: "Friday · 17:00 – 19:00" },
     location: "Aula 2.1 (Planta 2)",
+    guideQuery: "L_21",
     desc: {
       es: "Resolución de problemas algorítmicos en equipo preparando la clasificatoria AdaByron.",
       en: "Team algorithmic problem solving preparing for the AdaByron contest.",
@@ -305,6 +311,7 @@ export const CLUBS_DATA = [
     title: { es: "Taller de Impresión 3D y Maker", en: "3D Printing & Maker Workshop" },
     schedule: { es: "Lunes · 16:00 – 18:00", en: "Monday · 16:00 – 18:00" },
     location: "Laboratorio 2.4 (Planta 2)",
+    guideQuery: "L_24",
     desc: {
       es: "Diseño paramétrico rápido, laminado en PrusaSlicer y puesta en marcha de impresoras 3D.",
       en: "Quick parametric design, slicing in PrusaSlicer and 3D printer setup.",
@@ -316,6 +323,7 @@ export const CLUBS_DATA = [
     title: { es: "Senderismo ETSIIT · Dehesa del Generalife", en: "ETSIIT Hiking · Dehesa del Generalife" },
     schedule: { es: "Sábado · 09:30 – 13:30", en: "Saturday · 09:30 – 13:30" },
     location: "Salida: Puerta Principal ETSIIT",
+    guideQuery: "E_Desp_Principal",
     desc: {
       es: "Ruta guiada circular por los senderos de Granada abierta a todo el alumnado de la escuela.",
       en: "Guided circular hiking route around Granada trails open to all ETSIIT students.",

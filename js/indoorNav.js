@@ -111,57 +111,102 @@ class IndoorGraphEngine {
 
   buscarNodoPorDestino(query) {
     if (!query || !String(query).trim()) return null;
-    const raw = String(query).trim();
+    const rawOriginal = String(query).trim();
+    const wordDigits = {
+      cero: '0', uno: '1', una: '1', dos: '2', tres: '3', cuatro: '4',
+      cinco: '5', seis: '6', siete: '7', ocho: '8', nueve: '9', diez: '10',
+      zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5',
+      six: '6', seven: '7', eight: '8', nine: '9', ten: '10',
+    };
+    const raw = rawOriginal
+      .replace(/\b(cero|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|zero|one|two|three|four|five|six|seven|eight|nine|ten)\b/gi, (m) => wordDigits[m.toLowerCase()] ?? m)
+      .replace(/\b(punto|point|dot)\b/gi, '.')
+      .replace(/\b(menos|minus)\b/gi, '-')
+      .replace(/\s*\.\s*/g, '.');
     const norm = raw.toLowerCase();
     const all = Array.from(this.nodes.values());
 
     // 1. Coincidencia exacta por nombre de nodo
-    const exact = this.findNodeByName(raw);
+    const exact = this.findNodeByName(rawOriginal) || this.findNodeByName(raw);
     if (exact) return exact;
 
     // 2. Destinos temáticos directos
-    if (norm.includes('comedor')) {
+    if (norm.includes('comedor') || norm.includes('dining')) {
       return this.findNodeByName('Comedor_PSS') || all.find((n) => n.nombre.toLowerCase().includes('comedor'));
     }
     if (norm.includes('cafeter')) {
       return this.findNodeByName('Cafeteria_PSS') || all.find((n) => n.nombre.toLowerCase().includes('cafeter'));
     }
-    if (norm.includes('biblioteca')) {
+    if (norm.includes('biblioteca') || norm.includes('library')) {
       return this.findNodeByName('Biblioteca') || all.find((n) => n.nombre.toLowerCase().includes('biblioteca'));
     }
-    if (norm.includes('salón') || norm.includes('salon') || norm.includes('actos')) {
+    if (norm.includes('salón') || norm.includes('salon') || norm.includes('actos') || norm.includes('auditor')) {
       return this.findNodeByName('Salon_Actos_PSS') || all.find((n) => n.nombre.toLowerCase().includes('actos'));
     }
     if (norm.includes('secretar') || norm.includes('relaciones') || norm.includes('internacional')) {
       return this.findNodeByName('Secretaria_PB') || all.find((n) => n.nombre.toLowerCase().includes('secretar'));
     }
-    if (norm.includes('conserjer')) {
+    if (norm.includes('conserjer') || norm.includes('reception')) {
       return this.findNodeByName('Conserjeria_Desp') || this.findNodeByName('Conserjeria_Aulas_PB');
     }
-    if (norm.includes('direcci') || norm.includes('director')) {
+    if (norm.includes('delegaci')) {
+      return this.findNodeByName('Delegacion_Estudiantes');
+    }
+    if (norm.includes('baño') || norm.includes('bano') || norm.includes('aseo') || norm.includes('toilet')) {
+      return this.findNodeByName('Banos_Desp_PB');
+    }
+    if (norm.includes('vestibulo') || norm.includes('vestíbulo') || norm.includes('entrada') || norm.includes('puerta')) {
+      return this.findNodeByName('Vestibulo');
+    }
+    if (norm.includes('direcci') || norm.includes('director') || norm.includes('práctica') || norm.includes('practica')) {
       return this.findNodeByName('Director_PB') || this.findNodeByName('Secretario_PB');
     }
 
-    // 3. Aulas y laboratorios (ej. "Aula 0.1", "0.5", "Aula 3.4", "Lab 2.1")
-    const mAula = norm.match(/(?:aula\s*|clase\s*|laboratorio\s*|lab\s*)?([0-4])\.(\d+)/i);
-    if (mAula && !norm.includes('despacho')) {
-      const p = mAula[1];
-      const num = mAula[2];
-      const cands = [`A_${p}${num}`, `A_${p}0${num}`, `L_${p}${num}`];
+    // 3a. Aulas semisótano ("Aula -1", "Aula menos 1", "Aula -2")
+    const mMenos = norm.match(/(?:aula|clase|room)\s*-\s*([12])\b/i);
+    if (mMenos) {
+      const found = this.findNodeByName(`A_Menos${mMenos[1]}`);
+      if (found) return found;
+    }
+
+    // 3b. Aulas y laboratorios hablados o escritos (ej. "Aula 0.3", "Aula 03", "Aula 0 3", "Lab 2.4", "Laboratorio 24")
+    const mAulaDot = norm.match(/(?:aula\s*|clase\s*|laboratorio\s*|lab\s*|room\s*)?([0-4])\.(\d{1,2})\b/i);
+    if (mAulaDot && !norm.includes('despacho')) {
+      const p = mAulaDot[1];
+      const num = mAulaDot[2];
+      const preferLab = norm.includes('lab');
+      const cands = preferLab
+        ? [`L_${p}${num}`, `A_${p}${num}`, `A_${p}0${num}`]
+        : [`A_${p}${num}`, `A_${p}0${num}`, `L_${p}${num}`];
       for (const c of cands) {
         const found = this.findNodeByName(c);
         if (found) return found;
       }
     }
 
-    // 4. Despachos (ej. "Despacho D-08", "D-211", "D_201", "Despacho 3.12", "211")
-    const mDesp = raw.match(/(?:despacho\s*)?(?:d[-_\s]*)?(\d)(?:[.\-\s]?)(\d{2})\b/i);
+    const mAulaSpoken = norm.match(/(?:aula|clase|laboratorio|lab|room)\s+([0-4])\s*[-,]?\s*(\d{1,2})\b/i);
+    if (mAulaSpoken && !norm.includes('despacho')) {
+      const p = mAulaSpoken[1];
+      const num = mAulaSpoken[2];
+      const preferLab = norm.includes('lab');
+      const cands = preferLab
+        ? [`L_${p}${num}`, `A_${p}${num}`, `A_${p}0${num}`]
+        : [`A_${p}${num}`, `A_${p}0${num}`, `L_${p}${num}`];
+      for (const c of cands) {
+        const found = this.findNodeByName(c);
+        if (found) return found;
+      }
+    }
+
+    // 4. Despachos (ej. "Despacho D-08", "D-211", "Despacho 304", "Despacho 3 0 4", "211")
+    const despCollapsed = raw.replace(/(despacho|office|d)\s+(\d)\s+(\d)\s+(\d)\b/gi, '$1 $2$3$4');
+    const mDesp = despCollapsed.match(/(?:despacho\s*|office\s*)?(?:d[-_\s]*)?(\d)(?:[.\-\s]?)(\d{2})\b/i);
     if (mDesp) {
       const code = `${mDesp[1]}${mDesp[2]}`;
       const found = this.findNodeByName(`D_${code}`);
       if (found) return found;
     }
-    const mDespShort = raw.match(/(?:despacho\s*|d[-_\s]+)(\d{1,3})\b/i);
+    const mDespShort = despCollapsed.match(/(?:despacho\s*|office\s*|d[-_\s]+)(\d{1,3})\b/i);
     if (mDespShort) {
       const num = mDespShort[1];
       const pad2 = num.padStart(2, '0');

@@ -125,6 +125,12 @@ const GESTURE_SVGS = {
     <rect x="25" y="21" width="5.3" height="8" rx="2.6"/>
     <path d="M30.3 24V12a2.6 2.6 0 0 1 5.2 0v18.5a10.5 10.5 0 0 1-10.5 10.5h-2.8a10.2 10.2 0 0 1-9.7-7.1l-1.5-4.7a2.5 2.5 0 0 1 4.4-2.1l2.1 2.2"/>
   </svg>`,
+  call: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M16 27.5l-5.2-4.6a2.8 2.8 0 0 0-3.8 4.1l6.4 6.6c2.5 2.6 5.9 4.4 9.7 4.4h3.2c6 0 10.8-4.8 10.8-10.8V12.5a2.7 2.7 0 0 0-5.4 0v11.5"/>
+    <path d="M16 27.5V20.5a2.6 2.6 0 0 1 5.2 0V24"/>
+    <path d="M21.2 21.5a2.6 2.6 0 0 1 5.2 0V24.5"/>
+    <path d="M26.4 22.2a2.6 2.6 0 0 1 5.3 0V25"/>
+  </svg>`,
   help: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <circle cx="12" cy="12" r="9.5"/>
     <path d="M9.4 9.3a2.8 2.8 0 0 1 5.3 1c0 1.8-2.7 2.2-2.7 3.7"/>
@@ -174,6 +180,7 @@ const state = {
   diningSlideDir: "",
   libOthersOpen: false,
   servicesMode: "clubs",
+  activeActivityId: null,
   indoorNav: {
     route: null,
     title: "",
@@ -194,6 +201,8 @@ let newsTimer = null;
 let mapControlHideTimer = null;
 let cursorPulseTimer = null;
 let coverWakeBlockedUntil = 0;
+let activeVoiceRec = null;
+let voiceHideTimer = null;
 let swipeScrollLockUntil = 0;
 
 const CURSOR_RING_CIRCUMFERENCE = 2 * Math.PI * 28;
@@ -219,7 +228,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       cameraYaw: 1.15,
       lookAtY: 0.14,
       cinematicFloat: true,
-      backgroundColor: 0x1e293b,
+      backgroundColor: 0x78c2f7,
+      fogColor: 0x9ad3fa,
       paused: false,
     });
   }
@@ -347,6 +357,7 @@ function hideCover() {
 function showCover() {
   state.isCoverVisible = true;
   coverWakeBlockedUntil = performance.now() + 3000;
+  stopVoiceDestinationSearch();
   hideIdleWarning();
   resetGestureFeedback();
   closeHelpModal();
@@ -488,6 +499,11 @@ function handleGestureEvent(gestureType) {
 
   // Cuernos (evento "palm"): volver atrás / cerrar modales (en Inicio no sale al salvapantallas)
   if (gestureType === "palm") {
+    if (activeVoiceRec) {
+      triggerCursorCompletePulse();
+      stopVoiceDestinationSearch();
+      return;
+    }
     if (isHelpModalOpen()) {
       triggerCursorCompletePulse();
       closeHelpModal();
@@ -521,14 +537,27 @@ function handleGestureEvent(gestureType) {
     return;
   }
 
-  // Mientras hay un modal abierto (Ayuda o QR), bloquear gestos del fondo
-  if (isHelpModalOpen() || isQrModalOpen()) {
+  // Pulgar y meñique (🤙): activar guiado directo por voz hacia cualquier aula, despacho o servicio
+  if (gestureType === "voice-guide") {
+    triggerCursorCompletePulse();
+    startVoiceDestinationSearch();
     return;
   }
 
-  // Dos dedos en «V»: Cómo llegar rápido según la pantalla actual
+  // Dos dedos en «V»: Cómo llegar rápido según la pantalla o actividad abierta
   if (gestureType === "v-guide") {
     const en = getLang() === "en";
+    if (isQrModalOpen() && state.activeTab === "activities" && state.activeActivityId) {
+      const item = CLUBS_DATA.find((c) => c.id === state.activeActivityId);
+      if (item?.guideQuery) {
+        triggerCursorCompletePulse();
+        closeQrModal();
+        state.activeActivityId = null;
+        openIndoorGuide(item.guideQuery, `${item.title[getLang()]} (${item.location})`, "activities");
+      }
+      return;
+    }
+    if (isHelpModalOpen() || isQrModalOpen()) return;
     if (state.activeTab === "dining") {
       triggerCursorCompletePulse();
       openIndoorGuide("Comedor_PSS", en ? "Aynadamar Dining Hall" : "Comedor Aynadamar", "dining");
@@ -543,6 +572,11 @@ function handleGestureEvent(gestureType) {
         openIndoorGuide(prof.despacho || "", `${prof.nombre} (${officeLabel})`, "professors");
       }
     }
+    return;
+  }
+
+  // Mientras hay un modal abierto (Ayuda o QR), bloquear gestos del fondo
+  if (isHelpModalOpen() || isQrModalOpen()) {
     return;
   }
 
@@ -812,6 +846,10 @@ function bindGlobalEvents() {
         break;
       }
       case "open-indoor-guide":
+        if (isQrModalOpen()) {
+          closeQrModal();
+          state.activeActivityId = null;
+        }
         openIndoorGuide(btn.dataset.query, btn.dataset.title || btn.dataset.query, state.activeTab);
         break;
       case "select-indoor-floor":
@@ -937,6 +975,7 @@ function bindGlobalEvents() {
         const lang = getLang();
         const en = lang === "en";
         if (item) {
+          state.activeActivityId = item.id;
           const rawSched = item.schedule[lang] || "";
           const [rawDayPart, timePart] = rawSched.includes("·")
             ? rawSched.split("·").map((s) => s.trim())
@@ -955,10 +994,16 @@ function bindGlobalEvents() {
                   <span class="event-pass-label">${en ? "TIME" : "HORA"}</span>
                   <strong>${timePart || "—"}</strong>
                 </div>
-                <div class="event-pass-box event-pass-box-wide">
-                  <span class="event-pass-label">${en ? "LOCATION" : "UBICACIÓN"}</span>
-                  <strong>${item.location}</strong>
-                </div>
+                <button type="button" class="event-pass-box event-pass-box-wide event-pass-loc-btn gesture-target"
+                        data-action="open-indoor-guide"
+                        data-query="${item.guideQuery || "Vestibulo"}"
+                        data-title="${item.title[lang]} (${item.location})">
+                  <div class="event-pass-loc-copy">
+                    <span class="event-pass-label">${en ? "LOCATION" : "UBICACIÓN"}</span>
+                    <strong>${item.location}</strong>
+                  </div>
+                  <span class="event-pass-loc-pill" aria-hidden="true">${GESTURE_SVGS.v}</span>
+                </button>
               </div>
               <p class="event-pass-desc">${item.desc[lang]}</p>
               <div class="event-pass-qr-hint">
@@ -1132,6 +1177,7 @@ function getGeneralGestureCards() {
     { icon: "v", nameKey: "help.name.v", actionKey: "help.act.genV", hintKey: "help.hint.genV" },
     { icon: "fist", nameKey: "help.name.fist", actionKey: "help.act.genFist", hintKey: "help.hint.hold05" },
     { icon: "horns", nameKey: "help.name.horns", actionKey: "help.act.genHorns", hintKey: "help.hint.hold05" },
+    { icon: "call", nameKey: "help.name.call", actionKey: "help.act.genCall", hintKey: "help.hint.hold05" },
   ];
 }
 
@@ -1139,7 +1185,10 @@ function getActiveBarGestures() {
   const tab = state.activeTab;
 
   if (tab === "home") {
-    const items = [{ icon: "point", labelKey: "gestures.short.select" }];
+    const items = [
+      { icon: "point", labelKey: "gestures.short.select" },
+      { icon: "call", labelKey: "gestures.short.voice" },
+    ];
     if (SHOW_HOME_NEWS) items.push({ icon: "open", labelKey: "gestures.short.scrollH" });
     return items;
   }
@@ -1331,6 +1380,14 @@ function getHoldGestureFeedbackLabel(type) {
     if (state.activeTab === "professors" && state.selectedProfessorId) return t("feedback.closeCard");
     if (state.activeTab === "indoor-nav" && state.indoorNav.showSteps) return t("feedback.closeSteps");
     return t("feedback.back");
+  }
+
+  if (type === "voice") {
+    return t("feedback.voice");
+  }
+
+  if (isQrModalOpen() && state.activeTab === "activities" && state.activeActivityId && type === "v-guide") {
+    return t("feedback.directions");
   }
 
   if (isHelpModalOpen() || isQrModalOpen()) return null;
@@ -1969,7 +2026,10 @@ function renderOtherDining() {
       ${OTHER_DINING_HALLS.map(
         (h, idx) => `
         <article class="other-dining-card ${tones[idx % tones.length]}">
+          <img class="other-dining-bg-img" src="${h.img}" alt="${h.name}" loading="lazy" />
+          <div class="other-dining-scrim" aria-hidden="true"></div>
           <div class="other-dining-head">
+            <span class="other-dining-campus">${h.campus}</span>
             <h3>${h.name}</h3>
           </div>
           <div class="other-dining-meta">
@@ -2326,6 +2386,213 @@ function renderServices() {
         .join("")}
     </div>
   `;
+}
+
+/* ============================================================================
+   GUIADO DIRECTO POR VOZ (GESTO PULGAR + MEÑIQUE -> MICRÓFONO -> MAPA)
+   ============================================================================ */
+function showVoiceToast(statusText, transcriptText, mode = "listening", autoHideMs = 0) {
+  const toast = document.getElementById("voice-guide-toast");
+  const statusEl = document.getElementById("voice-guide-status");
+  const transEl = document.getElementById("voice-guide-transcript");
+  if (!toast || !statusEl || !transEl) return;
+
+  clearTimeout(voiceHideTimer);
+  statusEl.textContent = statusText;
+  transEl.textContent = transcriptText;
+  toast.classList.remove("hidden", "is-error", "is-success");
+  if (mode === "error") toast.classList.add("is-error");
+  if (mode === "success") toast.classList.add("is-success");
+
+  if (autoHideMs > 0) {
+    voiceHideTimer = setTimeout(() => {
+      toast.classList.add("hidden");
+      toast.classList.remove("is-error", "is-success");
+    }, autoHideMs);
+  }
+}
+
+function stopVoiceDestinationSearch() {
+  clearTimeout(voiceHideTimer);
+  if (activeVoiceRec) {
+    try {
+      activeVoiceRec.onresult = null;
+      activeVoiceRec.onerror = null;
+      activeVoiceRec.onend = null;
+      activeVoiceRec.abort();
+    } catch {
+      // Ignorar si ya estaba detenido
+    }
+    activeVoiceRec = null;
+  }
+  const toast = document.getElementById("voice-guide-toast");
+  if (toast) {
+    toast.classList.add("hidden");
+    toast.classList.remove("is-error", "is-success");
+  }
+}
+
+function normalizeVoiceText(str) {
+  return String(str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function formatNodeFriendlyName(node, en) {
+  const name = node.nombre || "";
+  if (/^A_Menos([12])$/i.test(name)) {
+    const n = name.slice(-1);
+    return en ? `Room -${n}` : `Aula -${n}`;
+  }
+  const mAula = name.match(/^A_(\d)(\d+)$/i);
+  if (mAula) return `${en ? "Room" : "Aula"} ${mAula[1]}.${mAula[2]}`;
+  const mLab = name.match(/^L_(\d)(\d+)$/i);
+  if (mLab) return `${en ? "Lab" : "Laboratorio"} ${mLab[1]}.${mLab[2]}`;
+  const mDesp = name.match(/^D_(\d+)$/i);
+  if (mDesp) return `${en ? "Office" : "Despacho"} D-${mDesp[1]}`;
+  return name.replaceAll("_", " ");
+}
+
+async function resolveVoiceDestination(candidates) {
+  await indoorGraph.ensureLoaded();
+  const en = getLang() === "en";
+
+  for (const raw of candidates) {
+    const node = indoorGraph.buscarNodoPorDestino(raw);
+    if (node) {
+      return { query: node.nombre, title: formatNodeFriendlyName(node, en) };
+    }
+  }
+
+  // Fallback: buscar por nombre o apellido de profesor
+  for (const raw of candidates) {
+    const clean = normalizeVoiceText(raw)
+      .replace(/\b(despacho|profesor|profesora|de|del|la|el|ir|a|llevame|como|llegar|office|go|to)\b/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (clean.length < 3) continue;
+    const tokens = clean.split(" ").filter((tk) => tk.length >= 3);
+    const prof = state.professors.find((p) => {
+      const full = normalizeVoiceText(p.nombre);
+      return tokens.length > 0 && tokens.every((tk) => full.includes(tk));
+    });
+    if (prof?.despacho) {
+      const officeLabel = prof.despacho.replaceAll("_", " ");
+      return { query: prof.despacho, title: `${prof.nombre} (${officeLabel})` };
+    }
+  }
+
+  return null;
+}
+
+function startVoiceDestinationSearch() {
+  const en = getLang() === "en";
+  if (activeVoiceRec) {
+    stopVoiceDestinationSearch();
+    return;
+  }
+
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    showVoiceToast(
+      en ? "Voice unavailable" : "Voz no disponible",
+      en ? "Open in Chrome / Chromium with microphone" : "Usa Chrome o Chromium con micrófono",
+      "error",
+      2600
+    );
+    return;
+  }
+
+  const rec = new SpeechRec();
+  rec.lang = en ? "en-US" : "es-ES";
+  rec.interimResults = true;
+  rec.maxAlternatives = 4;
+  rec.continuous = false;
+  activeVoiceRec = rec;
+
+  let handled = false;
+  showVoiceToast(
+    en ? "Listening…" : "Escuchando…",
+    en ? "Say a room, office or service (e.g. Room 0.3)" : "Di un aula, despacho o servicio (ej. Aula 0.3)",
+    "listening"
+  );
+
+  rec.onresult = async (event) => {
+    resetIdleTimer();
+    const res = event.results[event.results.length - 1];
+    if (!res) return;
+
+    const alts = [];
+    for (let i = 0; i < res.length; i++) {
+      if (res[i]?.transcript) alts.push(res[i].transcript.trim());
+    }
+    const primary = alts[0] || "";
+    if (!primary) return;
+
+    showVoiceToast(en ? "Listening…" : "Escuchando…", `«${primary}»`, "listening");
+
+    if (!res.isFinal) return;
+    handled = true;
+    activeVoiceRec = null;
+
+    const resolved = await resolveVoiceDestination(alts);
+    if (resolved) {
+      showVoiceToast(
+        en ? "Opening route…" : "Abriendo ruta…",
+        resolved.title,
+        "success",
+        1300
+      );
+      closeHelpModal();
+      closeQrModal();
+      state.activeActivityId = null;
+      openIndoorGuide(resolved.query, resolved.title, state.activeTab);
+    } else {
+      showVoiceToast(
+        en ? "Destination not found" : "Destino no encontrado",
+        `«${primary}»`,
+        "error",
+        2400
+      );
+    }
+  };
+
+  rec.onerror = (err) => {
+    if (handled) return;
+    handled = true;
+    activeVoiceRec = null;
+    const msg =
+      err.error === "not-allowed"
+        ? en ? "Microphone permission denied" : "Permiso de micrófono denegado"
+        : err.error === "no-speech"
+          ? en ? "No voice detected" : "No se ha detectado voz"
+          : en ? "Could not listen, try again" : "No se pudo escuchar, inténtalo de nuevo";
+    showVoiceToast(en ? "Voice route" : "Guiado por voz", msg, "error", 2400);
+  };
+
+  rec.onend = () => {
+    if (activeVoiceRec === rec) {
+      activeVoiceRec = null;
+      if (!handled) {
+        const toast = document.getElementById("voice-guide-toast");
+        toast?.classList.add("hidden");
+      }
+    }
+  };
+
+  try {
+    rec.start();
+  } catch {
+    activeVoiceRec = null;
+    showVoiceToast(
+      en ? "Voice route" : "Guiado por voz",
+      en ? "Could not start microphone" : "No se pudo iniciar el micrófono",
+      "error",
+      2200
+    );
+  }
 }
 
 /* ============================================================================

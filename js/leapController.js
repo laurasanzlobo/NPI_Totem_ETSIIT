@@ -19,6 +19,7 @@ const CURSOR_HAND_SRCS = {
   fist: "assets/cursors/hand_fist.png",
   horns: "assets/cursors/hand_horns.png",
   v: "assets/cursors/hand_v.png",
+  call: "assets/cursors/hand_call.png",
 };
 
 export class LeapController {
@@ -43,6 +44,7 @@ export class LeapController {
     });
 
     this.currentHoverEl = null;
+    this.currentVisualHoverEl = null;
     this.hoverStartTime = 0;
     this.dwellDurationMs = 900;
 
@@ -55,10 +57,12 @@ export class LeapController {
     this.lastFistAt = 0;
     this.lastPalmAt = 0;
     this.lastVGuideAt = 0;
+    this.lastVoiceAt = 0;
 
     this.fistHoldStart = 0;
     this.palmHoldStart = 0;
     this.vGuideHoldStart = 0;
+    this.voiceHoldStart = 0;
 
     this.lastVMapPos = null;
     this.lastOpenPalmPos = null;
@@ -114,6 +118,7 @@ export class LeapController {
     if (except !== "fist") this.fistHoldStart = 0;
     if (except !== "palm") this.palmHoldStart = 0;
     if (except !== "v-guide") this.vGuideHoldStart = 0;
+    if (except !== "voice") this.voiceHoldStart = 0;
   }
 
   _processFrame(frame) {
@@ -220,6 +225,39 @@ export class LeapController {
           this.callbacks.onGesture?.("palm");
         } else {
           this._emitGestureProgress("palm", ratio);
+        }
+      }
+      this._resetHover(false);
+      return;
+    }
+
+    // 3b. Gesto «llamar» (🤙: pulgar + meñique extendidos, índice + corazón + anular plegados): Guiado por voz
+    // Evaluado ANTES que el puño para no confundirse con mano semi-cerrada
+    const isCallVoice =
+      Boolean(thumb?.extended) &&
+      Boolean(pinky?.extended) &&
+      !index?.extended &&
+      !middle?.extended &&
+      !ring?.extended;
+
+    if (isCallVoice) {
+      this._setCursorIcon("🤙");
+      this._resetHoldTimers("voice");
+      this.lastOpenPalmPos = null;
+      this.lastVMapPos = null;
+      if (now - this.lastVoiceAt <= 2200) {
+        this.voiceHoldStart = 0;
+        this._emitGestureProgress(null, 0);
+      } else {
+        if (!this.voiceHoldStart) this.voiceHoldStart = now;
+        const ratio = Math.min(1, (now - this.voiceHoldStart) / 550);
+        if (ratio >= 1) {
+          this.lastVoiceAt = now;
+          this.voiceHoldStart = 0;
+          this._emitGestureProgress(null, 0);
+          this.callbacks.onGesture?.("voice-guide");
+        } else {
+          this._emitGestureProgress("voice", ratio);
         }
       }
       this._resetHover(false);
@@ -368,7 +406,22 @@ export class LeapController {
 
     const clientX = rect.left + this.smoothX;
     const clientY = rect.top + this.smoothY;
-    const elUnder = document.elementFromPoint(clientX, clientY)?.closest(".gesture-target") ?? null;
+    const hitEl = document.elementFromPoint(clientX, clientY);
+    const elUnder = hitEl?.closest(".gesture-target") ?? null;
+
+    // Hover visual con Leap para elementos que se amplían o resaltan al señalar (salas, catálogo, tarjetas...)
+    const visualUnder =
+      hitEl?.closest(".room-pillar, .lib-catalog-btn, .other-dining-card, .other-lib-card, .gesture-hoverable") ??
+      null;
+    if (visualUnder !== this.currentVisualHoverEl) {
+      if (this.currentVisualHoverEl && this.currentVisualHoverEl !== this.currentHoverEl) {
+        this.currentVisualHoverEl.classList.remove("gesture-hover");
+      }
+      this.currentVisualHoverEl = visualUnder;
+      if (this.currentVisualHoverEl) {
+        this.currentVisualHoverEl.classList.add("gesture-hover");
+      }
+    }
 
     if (elUnder !== this.currentHoverEl) {
       this._resetHover();
@@ -432,6 +485,8 @@ export class LeapController {
       nextHand = "horns";
     } else if (icon === "✌") {
       nextHand = "v";
+    } else if (icon === "🤙") {
+      nextHand = "call";
     }
     if (this.cursorHandImgEl && this.currentCursorHand !== nextHand) {
       this.currentCursorHand = nextHand;
@@ -451,6 +506,10 @@ export class LeapController {
       this.currentHoverEl.classList.remove("gesture-hover");
       this.currentHoverEl.style.setProperty("--dwell", "0");
       this.currentHoverEl = null;
+    }
+    if (this.currentVisualHoverEl) {
+      this.currentVisualHoverEl.classList.remove("gesture-hover");
+      this.currentVisualHoverEl = null;
     }
     if (resetRing) this._setRingProgress(0);
   }
