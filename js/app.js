@@ -869,8 +869,9 @@ function bindGlobalEvents() {
         const lang = getLang();
         const en = lang === "en";
         const destFloor = formatearPlanta(nav.route.destino.planta, lang);
+        const qrTitle = getLocalizedIndoorTitle(nav.title, lang);
         renderQrModal({
-          title: en ? `Route to ${nav.title}` : `Ruta a ${nav.title}`,
+          title: en ? `Route to ${qrTitle}` : `Ruta a ${qrTitle}`,
           qrSize: 135,
           extraHtml: `
             <div class="event-pass-cards">
@@ -1284,7 +1285,7 @@ function renderGestureGuide() {
         ${idx > 0 ? '<span class="gesture-bar-sep" aria-hidden="true"></span>' : ""}
         <span class="gesture-hint-item">
           <span class="gesture-hint-svg" aria-hidden="true">${GESTURE_SVGS[item.icon] || ""}</span>
-          <span class="gesture-hint-label">${t(item.labelKey)}</span>
+          <span class="gesture-hint-label">${t(item.labelKey).replace(/\s*([↔↕])/, ' <span class="gesture-dir-arrow" aria-hidden="true">$1</span>')}</span>
         </span>
       `
         )
@@ -2615,13 +2616,90 @@ async function openIndoorGuide(query, title, returnTab = "home") {
   switchTab("indoor-nav");
 }
 
+function getLocalizedIndoorTitle(rawTitle, lang) {
+  if (!rawTitle) return "";
+  const esToEn = {
+    "Comedor Aynadamar": "Aynadamar Dining Hall",
+    "Biblioteca ETSIIT": "ETSIIT Library",
+    "Secretaría ETSIIT": "Secretary Office",
+    "Conserjería": "Reception",
+    "Cafetería ETSIIT": "Cafeteria",
+    "Relaciones Internacionales": "International Relations",
+    "Oficina de Prácticas": "Internships Office",
+  };
+  if (lang === "en") {
+    if (esToEn[rawTitle]) return esToEn[rawTitle];
+    return rawTitle
+      .replace(/\bAula\b/g, "Room")
+      .replace(/\bLaboratorio\b/g, "Lab")
+      .replace(/\bDespacho\b/g, "Office")
+      .replace(/\bPlanta Baja\b/g, "Ground Floor")
+      .replace(/\bPlanta\b/g, "Floor")
+      .replace(/\bSalón de Actos\b/g, "Assembly Hall")
+      .replace(/\bSala de Usos Múltiples\b/g, "Multi-purpose Room")
+      .replace(/\bDelegación de Estudiantes\b/g, "Student Delegation")
+      .replace(/\bSalida: Puerta Principal ETSIIT\b/g, "Main Entrance ETSIIT");
+  }
+  const enToEs = Object.fromEntries(Object.entries(esToEn).map(([es, en]) => [en, es]));
+  if (enToEs[rawTitle]) return enToEs[rawTitle];
+  return rawTitle
+    .replace(/\bRoom\b/g, "Aula")
+    .replace(/\bLab\b/g, "Laboratorio")
+    .replace(/\bOffice\b/g, "Despacho")
+    .replace(/\bGround Floor\b/g, "Planta Baja")
+    .replace(/\bFloor\b/g, "Planta")
+    .replace(/\bAssembly Hall\b/g, "Salón de Actos")
+    .replace(/\bMulti-purpose Room\b/g, "Sala de Usos Múltiples")
+    .replace(/\bStudent Delegation\b/g, "Delegación de Estudiantes")
+    .replace(/\bMain Entrance ETSIIT\b/g, "Salida: Puerta Principal ETSIIT");
+}
+
+function getLocalizedIndoorTitle(rawTitle, lang) {
+  if (!rawTitle) return "";
+  const esToEn = {
+    "Comedor Aynadamar": "Aynadamar Dining Hall",
+    "Biblioteca ETSIIT": "ETSIIT Library",
+    "Secretaría ETSIIT": "Secretary Office",
+    "Conserjería": "Reception",
+    "Cafetería ETSIIT": "Cafeteria",
+    "Relaciones Internacionales": "International Relations",
+    "Oficina de Prácticas": "Internships Office",
+  };
+  if (lang === "en") {
+    if (esToEn[rawTitle]) return esToEn[rawTitle];
+    return rawTitle
+      .replace(/\bAula\b/g, "Room")
+      .replace(/\bLaboratorio\b/g, "Lab")
+      .replace(/\bDespacho\b/g, "Office")
+      .replace(/\bPlanta Baja\b/g, "Ground Floor")
+      .replace(/\bPlanta\b/g, "Floor")
+      .replace(/\bSalón de Actos\b/g, "Assembly Hall")
+      .replace(/\bSala de Usos Múltiples\b/g, "Multi-purpose Room")
+      .replace(/\bDelegación de Estudiantes\b/g, "Student Delegation")
+      .replace(/\bSalida: Puerta Principal ETSIIT\b/g, "Main Entrance ETSIIT");
+  }
+  const enToEs = Object.fromEntries(Object.entries(esToEn).map(([es, en]) => [en, es]));
+  if (enToEs[rawTitle]) return enToEs[rawTitle];
+  return rawTitle
+    .replace(/\bRoom\b/g, "Aula")
+    .replace(/\bLab\b/g, "Laboratorio")
+    .replace(/\bOffice\b/g, "Despacho")
+    .replace(/\bGround Floor\b/g, "Planta Baja")
+    .replace(/\bFloor\b/g, "Planta")
+    .replace(/\bAssembly Hall\b/g, "Salón de Actos")
+    .replace(/\bMulti-purpose Room\b/g, "Sala de Usos Múltiples")
+    .replace(/\bStudent Delegation\b/g, "Delegación de Estudiantes")
+    .replace(/\bMain Entrance ETSIIT\b/g, "Salida: Puerta Principal ETSIIT");
+}
+
 function renderIndoorNav() {
   const container = document.getElementById("indoor-nav-stage");
   if (!container || !state.indoorNav.route) return;
 
   const lang = getLang();
   const en = lang === "en";
-  const { route, title, selectedFloor, showSteps } = state.indoorNav;
+  const { route, selectedFloor, showSteps } = state.indoorNav;
+  const title = getLocalizedIndoorTitle(state.indoorNav.title, lang);
   const floorRank = { PSS: -1, PB: 0, P1: 1, P2: 2, P3: 3, P4: 4 };
   // Orden vertical tipo ascensor: planta más alta arriba, más baja abajo
   const routeFloorsDesc = [...(route.plantas && route.plantas.length ? route.plantas : ["PB"])].sort(
@@ -2664,7 +2742,7 @@ function renderIndoorNav() {
                       data-action="select-indoor-floor"
                       data-floor="${f}"
                       title="${formatearPlanta(f, lang)}">
-                ${etiquetaCortaPlanta(f)}
+                ${etiquetaCortaPlanta(f, lang)}
               </button>
             `;
           })

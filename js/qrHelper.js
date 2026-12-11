@@ -23,11 +23,12 @@ export function renderQrModal({ title, description, extraHtml = "", qrSize = 210
   }
   container.innerHTML = "";
 
+  const renderPx = Math.max(260, Number(qrSize) || 260);
   if (typeof window.QRCode === "function") {
     new window.QRCode(container, {
       text: payload,
-      width: qrSize,
-      height: qrSize,
+      width: renderPx,
+      height: renderPx,
       colorDark: "#0f172a",
       colorLight: "#ffffff",
       correctLevel: window.QRCode.CorrectLevel.M,

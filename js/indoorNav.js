@@ -54,8 +54,12 @@ export function formatearPlanta(planta, lang = 'es') {
   return mapEs[norm] || `Planta ${norm}`;
 }
 
-export function etiquetaCortaPlanta(planta) {
+export function etiquetaCortaPlanta(planta, lang = 'es') {
   const norm = normalizarPlanta(planta);
+  if (lang === 'en') {
+    const mapEn = { PSS: 'F-1', PB: 'GF', P1: 'F1', P2: 'F2', P3: 'F3', P4: 'F4' };
+    return mapEn[norm] || norm;
+  }
   const map = { PSS: 'P-1', PB: 'PB', P1: 'P1', P2: 'P2', P3: 'P3', P4: 'P4' };
   return map[norm] || norm;
 }
