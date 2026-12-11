@@ -2654,44 +2654,6 @@ function getLocalizedIndoorTitle(rawTitle, lang) {
     .replace(/\bMain Entrance ETSIIT\b/g, "Salida: Puerta Principal ETSIIT");
 }
 
-function getLocalizedIndoorTitle(rawTitle, lang) {
-  if (!rawTitle) return "";
-  const esToEn = {
-    "Comedor Aynadamar": "Aynadamar Dining Hall",
-    "Biblioteca ETSIIT": "ETSIIT Library",
-    "Secretaría ETSIIT": "Secretary Office",
-    "Conserjería": "Reception",
-    "Cafetería ETSIIT": "Cafeteria",
-    "Relaciones Internacionales": "International Relations",
-    "Oficina de Prácticas": "Internships Office",
-  };
-  if (lang === "en") {
-    if (esToEn[rawTitle]) return esToEn[rawTitle];
-    return rawTitle
-      .replace(/\bAula\b/g, "Room")
-      .replace(/\bLaboratorio\b/g, "Lab")
-      .replace(/\bDespacho\b/g, "Office")
-      .replace(/\bPlanta Baja\b/g, "Ground Floor")
-      .replace(/\bPlanta\b/g, "Floor")
-      .replace(/\bSalón de Actos\b/g, "Assembly Hall")
-      .replace(/\bSala de Usos Múltiples\b/g, "Multi-purpose Room")
-      .replace(/\bDelegación de Estudiantes\b/g, "Student Delegation")
-      .replace(/\bSalida: Puerta Principal ETSIIT\b/g, "Main Entrance ETSIIT");
-  }
-  const enToEs = Object.fromEntries(Object.entries(esToEn).map(([es, en]) => [en, es]));
-  if (enToEs[rawTitle]) return enToEs[rawTitle];
-  return rawTitle
-    .replace(/\bRoom\b/g, "Aula")
-    .replace(/\bLab\b/g, "Laboratorio")
-    .replace(/\bOffice\b/g, "Despacho")
-    .replace(/\bGround Floor\b/g, "Planta Baja")
-    .replace(/\bFloor\b/g, "Planta")
-    .replace(/\bAssembly Hall\b/g, "Salón de Actos")
-    .replace(/\bMulti-purpose Room\b/g, "Sala de Usos Múltiples")
-    .replace(/\bStudent Delegation\b/g, "Delegación de Estudiantes")
-    .replace(/\bMain Entrance ETSIIT\b/g, "Salida: Puerta Principal ETSIIT");
-}
-
 function renderIndoorNav() {
   const container = document.getElementById("indoor-nav-stage");
   if (!container || !state.indoorNav.route) return;
