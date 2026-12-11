@@ -1808,10 +1808,10 @@ body {
    ========================================================================== */
 .air-cursor {
   position: absolute;
-  width: 68px;
-  height: 68px;
-  margin-left: -24px;
-  margin-top: -12px;
+  width: 14cqw;
+  height: 14cqw;
+  margin-left: -4.8cqw;
+  margin-top: -2.4cqw;
   pointer-events: none;
   z-index: 800;
   display: flex;
@@ -1820,23 +1820,23 @@ body {
 }
 
 .cursor-hand-img {
-  width: 56px;
-  height: 56px;
+  width: 11.8cqw;
+  height: 11.8cqw;
   object-fit: contain;
   position: relative;
   z-index: 2;
-  filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.32));
+  filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.34));
   transition: transform 0.12s ease;
 }
 
 .air-cursor.is-open .cursor-hand-img {
-  width: 60px;
-  height: 60px;
+  width: 12.8cqw;
+  height: 12.8cqw;
 }
 
 .air-cursor-p2 {
-  margin-left: -34px;
-  margin-top: -12px;
+  margin-left: -6.8cqw;
+  margin-top: -2.4cqw;
   z-index: 799;
 }
 
@@ -1865,9 +1865,9 @@ body {
 
 .cursor-ring {
   position: absolute;
-  inset: -4px;
-  width: 76px;
-  height: 76px;
+  inset: -0.9cqw;
+  width: 15.8cqw;
+  height: 15.8cqw;
   transform: rotate(-90deg);
   pointer-events: none;
   z-index: 1;
@@ -1903,14 +1903,14 @@ body {
 
 .cursor-gesture-label {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 0.8cqw);
   left: 50%;
   transform: translateX(-50%);
-  padding: 3px 9px;
+  padding: 0.7cqw 2cqw;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.92);
   color: #f8fafc;
-  font-size: 0.72rem;
+  font-size: 2.35cqw;
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
@@ -2188,6 +2188,11 @@ body {
 
 .header-back-btn::after {
   display: none !important;
+}
+
+.header-back-btn svg:not(.back-dwell-ring) {
+  width: 4.2cqw;
+  height: 4.2cqw;
 }
 
 .header-back-btn.gesture-hover {
@@ -4981,12 +4986,12 @@ body {
 
 .rooms-accordion:hover .room-pillar,
 .rooms-accordion:has(.room-pillar.gesture-hover) .room-pillar {
-  flex: 0.72;
+  flex: 0.62;
 }
 
 .rooms-accordion .room-pillar:hover,
 .rooms-accordion .room-pillar.gesture-hover {
-  flex: 2.9;
+  flex: 3.5;
   box-shadow: 0 14px 28px rgba(15, 23, 42, 0.24);
 }
 
@@ -5037,11 +5042,12 @@ body {
 }
 
 .pillar-detail {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 1cqw;
+  gap: 0.9cqw;
   opacity: 0;
   max-height: 0;
   overflow: hidden;
@@ -5063,19 +5069,22 @@ body {
 }
 
 .pillar-status {
-  padding: 0.7cqw 2.2cqw;
+  max-width: 100%;
+  padding: 0.6cqw 1.6cqw;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.22);
-  font-size: 2.3cqw;
+  font-size: 2.1cqw;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   white-space: nowrap;
 }
 
 .pillar-sub {
-  font-size: 2.4cqw;
-  color: rgba(241, 245, 249, 0.9);
-  white-space: nowrap;
+  max-width: 100%;
+  font-size: 2.15cqw;
+  line-height: 1.2;
+  color: rgba(241, 245, 249, 0.92);
+  white-space: normal;
 }
 
 .pillar-dot {
@@ -6027,15 +6036,15 @@ body {
   display: flex;
   flex-direction: column;
   height: 100%;
-  gap: 10px;
-  padding: 2px 6px 6px;
+  gap: 1.8cqw;
+  padding: 0.5cqw 1cqw 1cqw;
   overflow: hidden;
 }
 
 .indoor-nav-header {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0.9cqw;
   flex-shrink: 0;
 }
 
@@ -6043,11 +6052,11 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 2cqw;
 }
 
 .indoor-nav-dest {
-  font-size: 1.28rem;
+  font-size: 5.4cqw;
   font-weight: 800;
   color: #0F172A;
   letter-spacing: -0.02em;
@@ -6058,17 +6067,17 @@ body {
 .indoor-nav-stats {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 1.4cqw;
   flex-shrink: 0;
 }
 
 .indoor-stat-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
+  gap: 0.9cqw;
+  padding: 1.1cqw 2.6cqw;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 3.15cqw;
   font-weight: 800;
   background: #EFF6FF;
   color: #1D4ED8;
@@ -6082,17 +6091,17 @@ body {
 }
 
 .indoor-nav-origin {
-  font-size: 0.74rem;
+  font-size: 3.1cqw;
   font-weight: 600;
-  color: #64748B;
+  color: #475569;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 1.4cqw;
 }
 
 .indoor-origin-dot {
-  width: 8px;
-  height: 8px;
+  width: 2cqw;
+  height: 2cqw;
   border-radius: 50%;
   background: #10B981;
   display: inline-block;
@@ -6103,14 +6112,14 @@ body {
 /* Selector vertical de plantas tipo ascensor en el lateral derecho del mapa */
 .indoor-floor-rail {
   position: absolute;
-  right: 12px;
-  top: 12px;
+  right: 2.2cqw;
+  top: 2.2cqw;
   z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 10px 8px;
+  gap: 1.4cqw;
+  padding: 1.8cqw 1.4cqw;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(8px);
@@ -6119,7 +6128,7 @@ body {
 }
 
 .indoor-rail-arrow {
-  font-size: 0.72rem;
+  font-size: 2.3cqw;
   font-weight: 900;
   color: #64748B;
   line-height: 1;
@@ -6128,14 +6137,14 @@ body {
 
 .indoor-floor-btn {
   position: relative;
-  min-width: 58px;
-  height: 46px;
-  padding: 0 12px;
+  min-width: 11cqw;
+  height: 8.6cqw;
+  padding: 0 2.2cqw;
   border: 2px solid #E2E8F0;
   background: #FFFFFF;
   color: #475569;
   font-weight: 800;
-  font-size: 0.95rem;
+  font-size: 3.1cqw;
   border-radius: 999px;
   cursor: pointer;
   overflow: hidden;
@@ -6211,31 +6220,32 @@ body {
 
 .indoor-map-legend {
   position: absolute;
-  bottom: 8px;
-  left: 10px;
+  bottom: 1.8cqw;
+  left: 1.8cqw;
   display: flex;
   align-items: center;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.94);
+  gap: 2.2cqw;
+  background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(6px);
-  padding: 4px 10px;
+  padding: 1.1cqw 2.4cqw;
   border-radius: 999px;
-  border: 1px solid #E2E8F0;
-  font-size: 0.65rem;
+  border: 1.5px solid #CBD5E1;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1);
+  font-size: 2.4cqw;
   font-weight: 700;
-  color: #334155;
+  color: #1E293B;
   z-index: 3;
 }
 
 .indoor-legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 0.9cqw;
 }
 
 .indoor-legend-dot {
-  width: 8px;
-  height: 8px;
+  width: 1.8cqw;
+  height: 1.8cqw;
   border-radius: 50%;
 }
 
@@ -6272,13 +6282,13 @@ body {
 
 .indoor-steps-close {
   position: relative;
-  width: 28px;
-  height: 28px;
+  width: 5.8cqw;
+  height: 5.8cqw;
   border-radius: 50%;
   border: none;
   background: #F1F5F9;
   color: #334155;
-  font-size: 0.78rem;
+  font-size: 2.8cqw;
   font-weight: 800;
   cursor: pointer;
   overflow: visible;
@@ -6301,7 +6311,7 @@ body {
 }
 
 .indoor-steps-title {
-  font-size: 0.68rem;
+  font-size: 2.4cqw;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -6311,26 +6321,26 @@ body {
 .indoor-steps-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 1.3cqw;
 }
 
 .indoor-step-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.78rem;
+  gap: 1.6cqw;
+  font-size: 2.75cqw;
   font-weight: 600;
   color: #1E293B;
   line-height: 1.3;
 }
 
 .indoor-step-num {
-  width: 20px;
-  height: 20px;
+  width: 4.2cqw;
+  height: 4.2cqw;
   border-radius: 50%;
   background: #2563EB;
   color: #FFFFFF;
-  font-size: 0.68rem;
+  font-size: 2.3cqw;
   font-weight: 800;
   line-height: 1;
   display: inline-flex;
@@ -6352,26 +6362,32 @@ body {
   flex-shrink: 0;
   display: grid;
   grid-template-columns: 0.85fr 1.15fr;
-  gap: 8px;
+  gap: 1.8cqw;
 }
 
 .indoor-steps-toggle-btn {
   position: relative;
   overflow: hidden;
   border: 1.5px solid #CBD5E1;
-  border-radius: 14px;
+  border-radius: 16px;
   background: #FFFFFF;
   color: #0F172A;
-  font-size: 0.9rem;
+  font-size: 3.1cqw;
   font-weight: 800;
-  min-height: 62px;
-  padding: 15px 16px;
+  min-height: 12.2cqw;
+  padding: 2.6cqw 3.2cqw;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 1.6cqw;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+
+.indoor-steps-toggle-btn svg {
+  width: 4cqw;
+  height: 4cqw;
+  flex-shrink: 0;
 }
 
 .indoor-steps-toggle-btn.is-open {
@@ -6382,16 +6398,16 @@ body {
 
 .indoor-qr-cta {
   width: 100%;
-  min-height: 62px;
+  min-height: 12.2cqw;
   border: none;
-  border-radius: 14px;
+  border-radius: 16px;
   background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
   color: #FFFFFF;
-  padding: 14px 16px;
+  padding: 2.4cqw 3cqw;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 1.8cqw;
   cursor: pointer;
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
   position: relative;
@@ -6401,14 +6417,14 @@ body {
 .indoor-qr-cta-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 1.8cqw;
   text-align: left;
 }
 
 .indoor-qr-cta-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+  width: 7.4cqw;
+  height: 7.4cqw;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.14);
   display: flex;
   align-items: center;
@@ -6416,15 +6432,20 @@ body {
   flex-shrink: 0;
 }
 
+.indoor-qr-cta-icon svg {
+  width: 4.2cqw;
+  height: 4.2cqw;
+}
+
 .indoor-qr-cta-title {
-  font-size: 1rem;
+  font-size: 3.25cqw;
   font-weight: 800;
   color: #FFFFFF;
   display: block;
 }
 
 .indoor-qr-cta-sub {
-  font-size: 0.64rem;
+  font-size: 2.25cqw;
   font-weight: 500;
   color: #CBD5E1;
   display: block;
@@ -6433,7 +6454,7 @@ body {
 .indoor-qr-cta-badge {
   background: #FACC15;
   color: #0F172A;
-  padding: 6px 11px;
+  padding: 1.2cqw 2.4cqw;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
@@ -6442,8 +6463,8 @@ body {
 }
 
 .indoor-qr-cta-badge svg {
-  width: 24px;
-  height: 24px;
+  width: 4.6cqw;
+  height: 4.6cqw;
   stroke: #0F172A;
 }
 
