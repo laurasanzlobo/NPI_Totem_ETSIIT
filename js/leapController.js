@@ -188,8 +188,8 @@ export class LeapController {
         : palmPos;
 
     const rect = this.frameEl.getBoundingClientRect();
-    const normX = Math.max(0, Math.min(1, (pointer3D[0] + 175) / 350));
-    const normY = Math.max(0, Math.min(1, 1 - (pointer3D[1] - 85) / 270));
+    const normX = Math.max(0, Math.min(1, (pointer3D[0] + 125) / 250));
+    const normY = Math.max(0, Math.min(1, 1 - (pointer3D[1] - 140) / 170));
     const rawX = normX * rect.width;
     const rawY = normY * rect.height;
 

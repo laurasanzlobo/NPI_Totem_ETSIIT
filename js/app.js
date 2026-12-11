@@ -537,8 +537,9 @@ function handleGestureEvent(gestureType) {
     return;
   }
 
-  // Pulgar y meñique (🤙): activar guiado directo por voz hacia cualquier aula, despacho o servicio
+  // Pulgar y meñique (🤙): activar guiado directo por voz (desactivado si hay pop-up abierto)
   if (gestureType === "voice-guide") {
+    if (isHelpModalOpen() || isQrModalOpen()) return;
     triggerCursorCompletePulse();
     startVoiceDestinationSearch();
     return;
@@ -1395,6 +1396,7 @@ function getHoldGestureFeedbackLabel(type) {
   }
 
   if (type === "voice") {
+    if (isHelpModalOpen() || isQrModalOpen()) return null;
     return t("feedback.voice");
   }
 

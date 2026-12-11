@@ -6161,9 +6161,9 @@ body {
 }
 
 .indoor-rail-arrow {
-  font-size: 2.3cqw;
+  font-size: 4cqw;
   font-weight: 900;
-  color: #64748B;
+  color: #475569;
   line-height: 1;
   user-select: none;
 }
